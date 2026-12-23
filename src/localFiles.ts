@@ -12,6 +12,29 @@ export interface UploadEntry {
   file?: File
 }
 
+const fileTypeExtensions = {
+  'fa-file-image': 'apng avif bmp gif heic heif ico jpeg jpg png psd raw svg tif tiff webp',
+  'fa-file-audio': 'aac aiff flac m4a mid mp3 ogg opus wav wma',
+  'fa-file-video': 'avi flv m4v mkv mov mp4 mpeg mpg webm wmv',
+  'fa-file-zipper': '7z bz2 gz rar tar tgz xz zip zst',
+  'fa-file-pdf': 'pdf',
+  'fa-file-word': 'doc docm docx odt rtf',
+  'fa-file-excel': 'ods xls xlsm xlsx',
+  'fa-file-csv': 'csv tsv',
+  'fa-file-powerpoint': 'odp ppt pptm pptx',
+  'fa-file-lines': 'log markdown md txt',
+  'fa-file-code': 'c cpp cs css go h hpp html java js json jsx kt lua php py rb rs sh sql toml ts tsx vue xml yaml yml',
+}
+
+const fileTypeIcons = new Map(Object.entries(fileTypeExtensions).flatMap(([icon, extensions]) =>
+  extensions.split(' ').map(extension => [extension, icon] as const),
+))
+
+export function fileTypeIcon(name: string) {
+  const dot = name.lastIndexOf('.')
+  return (dot >= 0 && fileTypeIcons.get(name.slice(dot + 1).toLowerCase())) || 'fa-file'
+}
+
 export function filePath(parent: string, name: string) {
   return parent ? parent + '/' + name : name
 }

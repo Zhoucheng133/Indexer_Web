@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
-import { downloadUrl, droppedEntries, filePath, fileSize, selectedDirectory, uploadForm, type FileAction, type LocalEntry, type UploadEntry } from '../localFiles'
+import { downloadUrl, droppedEntries, filePath, fileSize, fileTypeIcon, selectedDirectory, uploadForm, type FileAction, type LocalEntry, type UploadEntry } from '../localFiles'
 import FileActionDialog from './FileActionDialog.vue'
 import Icon from './Icon.vue'
 
 const directory = ref('')
+const opened = ref(false)
+const dialog = ref<HTMLDialogElement>()
+const trigger = ref<HTMLButtonElement>()
+const closeButton = ref<HTMLButtonElement>()
 const entries = ref<LocalEntry[]>([])
 const loading = ref(true)
 const listError = ref('')
@@ -19,6 +23,7 @@ const upload = ref<{ directory: string, percent: number | null, label: string } 
 let dragDepth = 0
 let listing: AbortController | undefined
 let transferring: AbortController | undefined
+let actionTrigger: HTMLButtonElement | undefined
 
 const breadcrumbs = computed(() => {
   const parts = directory.value ? directory.value.split('/') : []
@@ -26,6 +31,36 @@ const breadcrumbs = computed(() => {
 })
 const parent = computed(() => breadcrumbs.value.at(-2)?.path ?? '')
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+
+watch(dialog, element => element?.showModal(), { flush: 'post' })
+
+function openFiles() {
+  opened.value = true
+  void load()
+}
+
+function closeFiles() {
+  opened.value = false
+  action.value = null
+  dragDepth = 0
+  dragging.value = false
+}
+
+function restoreFocus() {
+  if (!opened.value) trigger.value?.focus()
+}
+
+function openAction(next: FileAction, event: MouseEvent) {
+  actionTrigger = event.currentTarget as HTMLButtonElement
+  action.value = next
+}
+
+function restoreActionFocus() {
+  if (!opened.value || action.value) return
+  const button = actionTrigger?.isConnected && !actionTrigger.disabled ? actionTrigger : closeButton.value
+  button?.focus()
+  actionTrigger = undefined
+}
 
 async function load(path = directory.value) {
   listing?.abort()
@@ -83,7 +118,7 @@ async function startUpload(collect: () => Promise<UploadEntry[]>) {
     if (request.signal.aborted) return
     const count = new Set(items.map(item => item.path.split('/')[0])).size
     notice.value = '已上传 ' + count + ' 项'
-    if (path === directory.value) void load()
+    if (opened.value && path === directory.value) void load()
   } catch (e) {
     if (request.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
     uploadError.value = e instanceof DOMException ? '无法读取所选文件或文件夹' : errorMessage(e)
@@ -136,125 +171,144 @@ function drop(event: DragEvent) {
   }
 }
 
-onMounted(() => { void load() })
 onUnmounted(() => { listing?.abort(); transferring?.abort() })
 </script>
 
 <template>
-  <section class="collection local-files" aria-labelledby="local-files-title">
-    <div class="collection-head file-heading">
-      <h2 id="local-files-title"><Icon name="drive" />本地文件</h2>
-      <div class="file-toolbar">
-        <button type="button" class="secondary" :disabled="!!upload || !!listError || loading" @click="action = { kind: 'mkdir' }">
-          <Icon name="folderPlus" />新建文件夹
-        </button>
-        <button type="button" class="secondary" :disabled="!!upload || !!listError || loading" @click="pickDirectory">
-          <Icon name="folder" />上传文件夹
-        </button>
-        <button type="button" class="primary" :disabled="!!upload || !!listError || loading" @click="fileInput?.click()">
-          <Icon name="upload" />上传文件
-        </button>
-        <input ref="fileInput" type="file" multiple hidden @change="picked" />
-        <input ref="directoryInput" type="file" webkitdirectory multiple hidden @change="picked" />
-      </div>
-    </div>
-    <div class="file-browser" :class="{ 'is-dragging': dragging }" @dragenter="dragEnter" @dragover="dragOver" @dragleave="dragLeave" @drop.prevent="drop">
-      <div class="file-location">
-        <button type="button" class="icon-btn file-up" :disabled="!directory" aria-label="返回上一级" title="返回上一级" @click="browse(parent)"><Icon name="up" /></button>
-        <nav class="file-breadcrumbs" aria-label="文件路径">
-          <template v-for="(crumb, index) in breadcrumbs" :key="crumb.path">
-            <Icon v-if="index" name="chevronRight" />
-            <span v-if="crumb.path === directory" aria-current="location" :title="crumb.name">{{ crumb.name }}</span>
-            <button v-else type="button" :title="crumb.name" @click="browse(crumb.path)">{{ crumb.name }}</button>
-          </template>
-        </nav>
-        <a v-if="!loading && !listError" class="icon-btn" :href="downloadUrl(directory || '.')" download aria-label="下载当前文件夹" title="下载当前文件夹"><Icon name="download" /></a>
-        <button type="button" class="icon-btn" aria-label="刷新文件列表" title="刷新文件列表" :disabled="loading" @click="load()"><Icon name="refresh" /></button>
-      </div>
-      <div v-if="upload" class="file-upload" aria-live="polite">
-        <div>
-          <span>{{ upload.label }} <small :title="upload.directory">{{ upload.directory }}</small></span>
-          <strong v-if="upload.percent != null">{{ upload.percent }}%</strong>
+  <button ref="trigger" type="button" class="secondary local-files-trigger" aria-haspopup="dialog" @click="openFiles">
+    <Icon name="drive" />本地文件
+  </button>
+  <Transition name="modal" @after-leave="restoreFocus">
+    <dialog v-if="opened" ref="dialog" class="site-dialog local-files" aria-labelledby="local-files-title" @cancel.self.prevent="closeFiles">
+      <div class="dialog-head file-heading">
+        <h2 id="local-files-title"><Icon name="drive" />本地文件</h2>
+        <button ref="closeButton" type="button" class="icon-btn file-close" aria-label="关闭本地文件" autofocus @click="closeFiles"><Icon name="close" /></button>
+        <div class="file-toolbar">
+          <button type="button" class="secondary" :disabled="!!upload || !!listError || loading" @click="openAction({ kind: 'mkdir' }, $event)">
+            <Icon name="folderPlus" />新建文件夹
+          </button>
+          <button type="button" class="secondary" :disabled="!!upload || !!listError || loading" @click="pickDirectory">
+            <Icon name="folder" />上传文件夹
+          </button>
+          <button type="button" class="primary" :disabled="!!upload || !!listError || loading" @click="fileInput?.click()">
+            <Icon name="upload" />上传文件
+          </button>
+          <input ref="fileInput" type="file" multiple hidden @change="picked" />
+          <input ref="directoryInput" type="file" webkitdirectory multiple hidden @change="picked" />
         </div>
-        <progress v-if="upload.percent == null" aria-label="上传进度" max="100"></progress>
-        <progress v-else aria-label="上传进度" :value="upload.percent" max="100"></progress>
       </div>
-      <p v-if="uploadError" class="file-feedback error" role="alert">{{ uploadError }}</p>
-      <p v-if="notice" class="file-feedback file-notice" role="status"><Icon name="check" />{{ notice }}</p>
-      <div v-if="loading || listError" class="file-empty" role="status">
-        <p>{{ loading ? '正在读取文件…' : listError }}</p>
-        <button v-if="listError" type="button" class="secondary" @click="load()">重试</button>
+      <div class="file-browser" @dragenter="dragEnter" @dragover="dragOver" @dragleave="dragLeave" @drop.prevent="drop">
+        <div class="file-location">
+          <button type="button" class="icon-btn file-up" :disabled="!directory" aria-label="返回上一级" title="返回上一级" @click="browse(parent)"><Icon name="up" /></button>
+          <nav class="file-breadcrumbs" aria-label="文件路径">
+            <template v-for="(crumb, index) in breadcrumbs" :key="crumb.path">
+              <Icon v-if="index" name="chevronRight" />
+              <span v-if="crumb.path === directory" aria-current="location" :title="crumb.name">{{ crumb.name }}</span>
+              <button v-else type="button" :title="crumb.name" @click="browse(crumb.path)">{{ crumb.name }}</button>
+            </template>
+          </nav>
+          <a v-if="!loading && !listError" class="icon-btn" :href="downloadUrl(directory || '.')" download aria-label="下载当前文件夹" title="下载当前文件夹"><Icon name="download" /></a>
+          <button type="button" class="icon-btn" aria-label="刷新文件列表" title="刷新文件列表" :disabled="loading" @click="load()"><Icon name="refresh" /></button>
+        </div>
+        <div v-if="upload" class="file-upload" aria-live="polite">
+          <div>
+            <span>{{ upload.label }} <small :title="upload.directory">{{ upload.directory }}</small></span>
+            <strong v-if="upload.percent != null">{{ upload.percent }}%</strong>
+          </div>
+          <progress v-if="upload.percent == null" aria-label="上传进度" max="100"></progress>
+          <progress v-else aria-label="上传进度" :value="upload.percent" max="100"></progress>
+        </div>
+        <p v-if="uploadError" class="file-feedback error" role="alert">{{ uploadError }}</p>
+        <p v-if="notice" class="file-feedback file-notice" role="status"><Icon name="check" />{{ notice }}</p>
+        <div class="file-list">
+          <div v-if="loading || listError" class="file-empty" role="status">
+            <p>{{ loading ? '正在读取文件…' : listError }}</p>
+            <button v-if="listError" type="button" class="secondary" @click="load()">重试</button>
+          </div>
+          <div v-else-if="!entries.length" class="file-empty">
+            <span class="file-empty-icon"><Icon name="folder" /></span>
+            <strong>这里还没有文件</strong>
+            <p>将文件或文件夹拖到这里上传</p>
+          </div>
+          <table v-else class="file-table">
+            <thead>
+              <tr><th scope="col">名称</th><th scope="col" class="file-size">大小</th><th scope="col" class="file-date">修改时间</th><th scope="col" class="file-actions-heading">操作</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="entry in entries" :key="entry.name">
+                <td>
+                  <button v-if="entry.directory" type="button" class="file-name" :title="entry.name" @click="browse(filePath(directory, entry.name))">
+                    <i class="fa-solid fa-folder file-type" aria-hidden="true"></i><span>{{ entry.name }}</span>
+                  </button>
+                  <a v-else class="file-name" :title="entry.name" :href="downloadUrl(filePath(directory, entry.name))" download>
+                    <i class="fa-solid file-type" :class="fileTypeIcon(entry.name)" aria-hidden="true"></i><span>{{ entry.name }}</span>
+                  </a>
+                </td>
+                <td class="file-size">{{ entry.directory ? '—' : fileSize(entry.size) }}</td>
+                <td class="file-date"><time :datetime="entry.modifiedAt">{{ dateFormat.format(new Date(entry.modifiedAt)) }}</time></td>
+                <td>
+                  <div class="file-row-actions">
+                    <a class="icon-btn" :href="downloadUrl(filePath(directory, entry.name))" download :aria-label="'下载 ' + entry.name" title="下载"><Icon name="download" /></a>
+                    <button type="button" class="icon-btn" :aria-label="'重命名 ' + entry.name" title="重命名" :disabled="!!upload" @click="openAction({ kind: 'rename', entry }, $event)"><Icon name="edit" /></button>
+                    <button type="button" class="icon-btn file-delete" :aria-label="'删除 ' + entry.name" title="删除" :disabled="!!upload" @click="openAction({ kind: 'delete', entry }, $event)"><Icon name="trash" /></button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="!loading && !listError && entries.length" class="file-footer">
+          <span>{{ entries.length }} 项</span><span>可拖拽上传</span>
+        </div>
+        <Transition name="file-drop">
+          <div v-if="dragging" class="file-drop-target" aria-hidden="true"><Icon name="upload" /><strong>松开以上传到当前文件夹</strong></div>
+        </Transition>
       </div>
-      <div v-else-if="!entries.length" class="file-empty">
-        <span class="file-empty-icon"><Icon name="folder" /></span>
-        <strong>这里还没有文件</strong>
-        <p>将文件或文件夹拖到这里上传</p>
-      </div>
-      <table v-else class="file-table">
-        <thead>
-          <tr><th scope="col">名称</th><th scope="col" class="file-size">大小</th><th scope="col" class="file-date">修改时间</th><th scope="col" class="file-actions-heading">操作</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="entry in entries" :key="entry.name">
-            <td>
-              <button v-if="entry.directory" type="button" class="file-name" :title="entry.name" @click="browse(filePath(directory, entry.name))">
-                <Icon name="folder" /><span>{{ entry.name }}</span>
-              </button>
-              <a v-else class="file-name" :title="entry.name" :href="downloadUrl(filePath(directory, entry.name))" download>
-                <Icon name="file" /><span>{{ entry.name }}</span>
-              </a>
-            </td>
-            <td class="file-size">{{ entry.directory ? '—' : fileSize(entry.size) }}</td>
-            <td class="file-date"><time :datetime="entry.modifiedAt">{{ dateFormat.format(new Date(entry.modifiedAt)) }}</time></td>
-            <td>
-              <div class="file-row-actions">
-                <a class="icon-btn" :href="downloadUrl(filePath(directory, entry.name))" download :aria-label="'下载 ' + entry.name" title="下载"><Icon name="download" /></a>
-                <button type="button" class="icon-btn" :aria-label="'重命名 ' + entry.name" title="重命名" :disabled="!!upload" @click="action = { kind: 'rename', entry }"><Icon name="edit" /></button>
-                <button type="button" class="icon-btn file-delete" :aria-label="'删除 ' + entry.name" title="删除" :disabled="!!upload" @click="action = { kind: 'delete', entry }"><Icon name="trash" /></button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-if="!loading && !listError && entries.length" class="file-footer">
-        <span>{{ entries.length }} 项</span><span>可拖拽上传</span>
-      </div>
-      <Transition name="file-drop">
-        <div v-if="dragging" class="file-drop-target" aria-hidden="true"><Icon name="upload" /><strong>松开以上传到当前文件夹</strong></div>
+      <Transition name="modal" @after-leave="restoreActionFocus">
+        <FileActionDialog v-if="action" :action="action" :parent="directory" @close="action = null" @saved="saved" />
       </Transition>
-    </div>
-    <Transition name="modal">
-      <FileActionDialog v-if="action" :action="action" :parent="directory" @close="action = null" @saved="saved" />
-    </Transition>
-  </section>
+    </dialog>
+  </Transition>
 </template>
 
 <style scoped>
-.file-heading, .file-toolbar { flex-wrap: wrap }
-.file-toolbar { display: flex; gap: 7px }
+.local-files-trigger { margin-top: 16px }
+.local-files-trigger .icon, .file-heading h2 .icon { color: var(--on-tint) }
+.site-dialog.local-files { width: min(1040px, calc(100% - 32px)); height: min(750px, calc(100dvh - 44px)); max-width: none; max-height: none; padding: 18px 22px 22px; overflow: hidden; overscroll-behavior: contain }
+.local-files[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px }
+.file-heading { display: grid; grid-template-columns: auto 1fr auto; gap: 9px 14px }
+.file-heading h2 { display: flex; align-items: center; gap: 8px }
+.file-close { grid-column: 3; grid-row: 1 }
+.file-toolbar { grid-column: 2; grid-row: 1; justify-self: end; display: flex; flex-wrap: wrap; gap: 7px }
 .file-toolbar button { gap: 6px; padding: 8px 12px; font-size: 13px }
 .file-toolbar .icon { width: 16px; height: 16px }
-.file-browser { position: relative; margin-top: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); transition: border-color .2s, box-shadow .2s }
-.file-browser:hover { border-color: #a8b3a5; box-shadow: var(--shadow) }
+.file-browser { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel) }
+.file-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain }
 .file-location { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line) }
 .file-up:disabled { opacity: .35; cursor: default }
-.file-breadcrumbs { display: flex; flex: 1; align-items: center; min-width: 0; gap: 4px; flex-wrap: wrap; font-size: 13px }
+.file-breadcrumbs { display: flex; flex: 1; align-items: center; min-width: 0; max-height: 62px; overflow: auto; gap: 4px; flex-wrap: wrap; font-size: 13px }
 .file-breadcrumbs :is(button, span) { min-width: 0; max-width: 100%; padding: 3px 6px; border-radius: 5px; overflow-wrap: anywhere }
 .file-breadcrumbs button:hover { background: var(--soft) }
 .file-breadcrumbs .icon { width: 12px; height: 12px; color: var(--muted) }
 .file-breadcrumbs [aria-current] { font-weight: 650; color: var(--on-tint); background: var(--tint) }
-.file-empty { min-height: 150px; padding: 18px; display: grid; align-content: center; justify-items: center; gap: 5px; color: var(--muted); font-size: 13px; text-align: center }
+.file-empty { min-height: 100%; padding: 18px; display: grid; align-content: center; justify-items: center; gap: 5px; color: var(--muted); font-size: 13px; text-align: center }
 .file-empty strong { color: var(--text); font-size: 15px }
 .file-empty-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 10px; color: var(--on-tint); background: var(--tint) }
 .file-table { width: 100%; table-layout: fixed; font-size: 13px }
-.file-table th { padding-block: 9px; color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; background: var(--soft) }
+.file-table th { position: sticky; top: 0; z-index: 1; padding-block: 9px; color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; background: var(--soft) }
 .file-table th:first-child { padding-left: 17px }
 .file-table tr + tr td { border-top: 1px solid var(--line) }
 .file-table tbody tr { transition: background-color .15s }
 .file-table tbody tr:hover, .file-table tbody tr:focus-within { background: color-mix(in srgb, var(--soft), transparent 50%) }
 .file-name { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 16px; text-align: left }
 .file-name:hover { color: var(--on-tint) }
-.file-name .icon { box-sizing: content-box; width: 17px; height: 17px; padding: 6px; border-radius: 7px; color: var(--on-tint); background: var(--tint) }
+.file-type { display: grid; flex: none; place-items: center; width: 29px; height: 29px; border-radius: 7px; font-size: 15px; color: var(--file-icon-color, var(--on-tint)); background: color-mix(in srgb, currentColor 12%, var(--panel)) }
+.file-type:is(.fa-file-image, .fa-file-code) { --file-icon-color: light-dark(#545ba3, #aeb5ff) }
+.file-type:is(.fa-file-audio, .fa-file-video) { --file-icon-color: light-dark(#8753a2, #dab1eb) }
+.file-type:is(.fa-file-word, .fa-file-lines) { --file-icon-color: light-dark(#3a6295, #9dc8ff) }
+.file-type:is(.fa-file-excel, .fa-file-csv) { --file-icon-color: light-dark(#347456, #99d7b5) }
+.file-type:is(.fa-file-zipper, .fa-file-powerpoint) { --file-icon-color: light-dark(#886326, #e9ca92) }
+.file-type.fa-file { --file-icon-color: var(--muted) }
 .file-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
 .file-size { width: 100px; color: var(--muted); font-variant-numeric: tabular-nums }
 .file-date { width: 170px; color: var(--muted); font-variant-numeric: tabular-nums }
@@ -272,12 +326,16 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
 .file-feedback { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere }
 .file-notice { color: var(--muted) }
 .file-notice .icon { width: 16px; height: 16px; color: var(--on-tint) }
-.file-drop-target { position: absolute; inset: 5px; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 16px; pointer-events: none; border: 2px dashed var(--on-tint); border-radius: 10px; color: var(--on-tint); background: color-mix(in srgb, var(--tint) 92%, transparent); text-align: center }
+.file-drop-target { position: absolute; z-index: 2; inset: 5px; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 16px; pointer-events: none; border: 2px dashed var(--on-tint); border-radius: 10px; color: var(--on-tint); background: color-mix(in srgb, var(--tint) 92%, transparent); text-align: center }
 .file-drop-target .icon { width: 26px; height: 26px }
 .file-drop-enter-active, .file-drop-leave-active { transition: opacity .16s ease }
 .file-drop-enter-from, .file-drop-leave-to { opacity: 0 }
 
 @media (max-width: 650px) {
+  .site-dialog.local-files { width: calc(100% - 20px); height: min(750px, calc(100dvh - 24px)); padding: 13px }
+  .file-heading { grid-template-columns: 1fr auto }
+  .file-close { grid-column: 2 }
+  .file-toolbar { grid-column: 1/-1; grid-row: 2; justify-self: start }
   .file-date { display: none }
   .file-size { width: 75px }
   .file-name { padding-inline: 10px; gap: 7px }
