@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { api, errorMessage, iconUrl, type Site } from '../api'
 import Dropdown from './Dropdown.vue'
 import Icon from './Icon.vue'
@@ -16,12 +16,18 @@ const preview = ref('')
 const removed = ref(false)
 const currentIcon = computed(() => preview.value || (!removed.value && props.site ? iconUrl(props.site) : ''))
 onMounted(() => dialog.value?.showModal())
-onUnmounted(() => { if (preview.value) URL.revokeObjectURL(preview.value) })
+watch(file, (next, _, onCleanup) => {
+  preview.value = ''
+  if (!next) return
+  const reader = new FileReader()
+  reader.onload = () => { preview.value = reader.result as string }
+  onCleanup(() => { reader.onload = null; reader.abort() })
+  const image = /\.svg$/i.test(next.name) ? next.slice(0, next.size, 'image/svg+xml') : next
+  reader.readAsDataURL(image)
+})
 function dismiss() { if (!busy.value) emit('close') }
 function selectIcon(next?: File) {
-  if (preview.value) URL.revokeObjectURL(preview.value)
   file.value = next
-  preview.value = next ? URL.createObjectURL(next) : ''
   removed.value = !next
 }
 function picked(event: Event) {
@@ -71,11 +77,11 @@ async function save() {
         <div class="icon-editor">
           <span class="site-mark tone-2"><img v-if="currentIcon" :src="currentIcon" alt="图标预览" /><template v-else>{{ [...draft.name.trim()][0]?.toUpperCase() || '·' }}</template></span>
           <label class="file-picker"><Icon name="upload" />{{ currentIcon ? '更换图标' : '上传图标' }}
-            <input id="site-icon" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="icon-hint" @change="picked" />
+            <input id="site-icon" type="file" accept=".svg,image/svg+xml,image/png,image/jpeg,image/gif,image/webp" aria-describedby="icon-hint" @change="picked" />
           </label>
           <button v-if="currentIcon" type="button" class="icon-btn" title="移除图标" aria-label="移除图标" @click="selectIcon()"><Icon name="trash" /></button>
         </div>
-        <small id="icon-hint" class="icon-hint">PNG、JPEG、GIF 或 WebP，最大 2 MB</small>
+        <small id="icon-hint" class="icon-hint">SVG、PNG、JPEG、GIF 或 WebP，最大 2 MB</small>
       </template>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div class="dialog-foot"><button type="button" class="secondary" :disabled="busy" @click="dismiss">取消</button><button :class="mode === 'delete' ? 'danger' : 'primary'" :disabled="busy">{{ busy ? '处理中…' : mode === 'delete' ? '确认删除' : '保存网站' }}</button></div>
