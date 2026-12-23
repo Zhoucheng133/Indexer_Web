@@ -58,7 +58,7 @@ async function save() {
 }
 </script>
 <template>
-  <dialog ref="dialog" class="site-dialog" aria-labelledby="modal-title" @cancel.prevent="dismiss">
+  <dialog ref="dialog" class="site-dialog" aria-labelledby="modal-title" @cancel.self.prevent="dismiss">
     <div class="dialog-head"><h2 id="modal-title">{{ mode === 'add' ? '添加网站' : mode === 'edit' ? '编辑网站' : '删除网站' }}</h2><button class="icon-btn" aria-label="关闭" @click="dismiss"><Icon name="close" /></button></div>
     <form @submit.prevent="save">
       <p v-if="mode === 'delete'" class="delete-message">确定从收藏中删除「{{ site?.name }}」吗？</p>

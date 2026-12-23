@@ -178,9 +178,8 @@ kbd { border: 1px solid #dcdfd4; color: #79837b; padding: 0 6px; border-radius: 
 .modal-enter-active, .modal-leave-active { transition: opacity .17s ease, transform .17s ease }
 .modal-enter-from, .modal-leave-to { opacity: 0; transform: translateY(9px) scale(.985) }
 .modal-leave-active { pointer-events: none }
-.modal-enter-active::backdrop { animation: backdrop-in .17s ease }
-.modal-leave-active::backdrop { animation: backdrop-in .17s ease reverse }
-@keyframes backdrop-in { from { opacity: 0 } to { opacity: .8 } }
+.modal-enter-active::backdrop, .modal-leave-active::backdrop { transition: opacity .17s ease }
+.modal-enter-from::backdrop, .modal-leave-to::backdrop { opacity: 0 }
 @media (max-width: 900px) {
   .hero-content { width: 78% }.hero .art { right: -66px; bottom: -50px; transform: scale(.59) }
   .topbar-inner,.dashboard { padding-inline: 28px }.auth-layout { width: calc(100% - 48px) }.auth-form { padding: 28px }.poster { padding: 28px }
