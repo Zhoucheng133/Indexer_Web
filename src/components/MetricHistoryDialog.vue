@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import { formatMetric, historyFields, historyGroups, type HistoryKey, type MetricHistory } from '../metrics'
 import Icon from './Icon.vue'
 
@@ -9,18 +9,17 @@ const dialog = ref<HTMLDialogElement>()
 const selected = shallowRef<(typeof historyGroups)[number]>(historyGroups[0])
 const records = computed(() => props.history?.samples ?? [])
 const newestFirst = computed(() => [...records.value].reverse())
-const series = computed(() => selected.value.fields.map(field => {
-  const values = records.value.map(sample => sample[field.key]).filter(value => value != null)
-  return { ...field, peak: values.length ? Math.max(...values) : null }
-}))
 const axisKey = computed(() => selected.value.fields[0].key)
-const ceiling = computed(() => selected.value.key === 'network'
-  ? 2 ** Math.ceil(Math.log2(Math.max(1024, ...series.value.map(line => line.peak ?? 0))))
-  : 100)
+const ceiling = computed(() => {
+  if (selected.value.key !== 'network') return 100
+  const range = records.value.reduce((limit, sample) => Math.max(limit, sample.upload ?? 0, sample.download ?? 0), 1024)
+  return 2 ** Math.ceil(Math.log2(range))
+})
 const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
 const span = 60000
 const windowStart = computed(() => (props.history?.windowEnd ?? 0) - span)
 const pointerFraction = ref<number | null>(null)
+let resizeAnimation: Animation | undefined
 function inspect(event: PointerEvent) {
   const { left, width } = (event.currentTarget as HTMLElement).getBoundingClientRect()
   pointerFraction.value = width > 0 ? Math.min(1, Math.max(0, (event.clientX - left) / width)) : null
@@ -53,7 +52,24 @@ function plot(key: HistoryKey) {
   }
   return parts.join(' ')
 }
-const lines = computed(() => series.value.map(line => ({ key: line.key, path: plot(line.key) })))
+const lines = computed(() => selected.value.fields.map(field => ({ key: field.key, path: plot(field.key) })))
+async function selectGroup(group: (typeof historyGroups)[number]) {
+  if (group.key === selected.value.key) return
+  const current = dialog.value
+  const previousHeight = current?.offsetHeight
+  resizeAnimation?.cancel()
+  pointerFraction.value = null
+  selected.value = group
+  if (!current || previousHeight == null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  await nextTick()
+  if (dialog.value !== current || selected.value !== group) return
+  const height = current.offsetHeight
+  if (height === previousHeight) return
+  resizeAnimation = current.animate(
+    [{ height: `${previousHeight}px` }, { height: `${height}px` }],
+    { duration: 240, easing: 'cubic-bezier(.22,.61,.36,1)' },
+  )
+}
 onMounted(() => dialog.value?.showModal())
 </script>
 <template>
@@ -61,38 +77,44 @@ onMounted(() => dialog.value?.showModal())
     <div class="dialog-head"><h2 id="history-title">设备状态历史</h2><button class="icon-btn" type="button" aria-label="关闭历史记录" @click="emit('close')"><Icon name="close" /></button></div>
     <p class="history-period">最近 1 分钟 · 每秒采样</p>
     <div class="history-fields" role="group" aria-label="选择指标">
-      <button v-for="group in historyGroups" :key="group.key" type="button" :aria-pressed="selected.key === group.key" @click="selected = group">{{ group.label }}</button>
+      <button v-for="group in historyGroups" :key="group.key" type="button" :aria-pressed="selected.key === group.key" @click="selectGroup(group)">{{ group.label }}</button>
     </div>
     <p v-if="failed" class="error" role="status">{{ history ? '连接中断，正在重试。下方为上次读取的记录。' : '暂时无法读取历史记录，正在重试。' }}</p>
     <p v-if="!records.length" class="history-placeholder" role="status">{{ history ? '等待首条采样记录…' : failed ? '暂无记录' : '正在读取记录…' }}</p>
     <template v-else-if="history">
-      <div class="history-readings">
-        <div v-for="line in series" :key="line.key" class="history-reading">
-          <div><span :class="['series-label', 'series-' + line.key]">{{ line.label }}</span><strong>{{ formatMetric(line.key, history.current[line.key]) }}</strong></div>
-          <span>峰值 {{ formatMetric(line.key, line.peak) }}</span>
-        </div>
-      </div>
-      <div class="history-chart">
-        <div class="history-scale" aria-hidden="true"><span>{{ formatMetric(axisKey, ceiling) }}</span><span>{{ formatMetric(axisKey, ceiling / 2) }}</span><span>0</span></div>
-        <div class="history-plot" @pointerenter="inspect" @pointermove="inspect" @pointerleave="pointerFraction = null" @pointercancel="pointerFraction = null">
-          <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" :aria-label="selected.label + '最近一分钟趋势'">
-            <path class="chart-grid" d="M0 2H600 M0 50H600 M0 98H600" />
-            <path v-for="line in lines" :key="line.key" class="chart-line" :class="'series-' + line.key" :d="line.path" />
-          </svg>
-          <span v-if="series.every(line => line.peak == null)" class="no-reading">暂无有效读数</span>
-          <div v-if="hover" class="chart-inspection" :style="{ '--cursor': hover.fraction * 100 + '%' }">
-            <div class="chart-guide" aria-hidden="true"></div>
-            <template v-for="reading in hover.readings" :key="reading.key">
-              <i v-if="reading.value != null" class="chart-point" :class="'series-' + reading.key" :style="{ top: plotY(reading.value) + '%' }" aria-hidden="true"></i>
-            </template>
-            <div class="chart-tooltip" :class="{ 'tooltip-left': hover.fraction > 0.5 }" role="tooltip">
-              <strong>{{ timeFormat.format(hover.timestamp) }}</strong>
-              <div v-for="reading in hover.readings" :key="reading.key"><span class="series-label" :class="'series-' + reading.key">{{ reading.label }}</span><b>{{ formatMetric(reading.key, reading.value) }}</b></div>
-              <span v-if="!hover.readings.length">暂无采样</span>
+      <div class="history-tab-panels">
+        <Transition name="history-tab" @before-leave="el => el.setAttribute('inert', '')">
+          <div :key="selected.key" class="history-tab-content">
+            <div class="history-readings">
+              <div v-for="field in selected.fields" :key="field.key" class="history-reading">
+                <span :class="['series-label', 'series-' + field.key]">{{ field.label }}</span>
+                <strong>{{ formatMetric(field.key, history.current[field.key]) }}</strong>
+              </div>
+            </div>
+            <div class="history-chart">
+              <div class="history-scale" aria-hidden="true"><span>{{ formatMetric(axisKey, ceiling) }}</span><span>{{ formatMetric(axisKey, ceiling / 2) }}</span><span>0</span></div>
+              <div class="history-plot" @pointerenter="inspect" @pointermove="inspect" @pointerleave="pointerFraction = null" @pointercancel="pointerFraction = null">
+                <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" :aria-label="selected.label + '最近一分钟趋势'">
+                  <path class="chart-grid" d="M0 2H600 M0 50H600 M0 98H600" />
+                  <path v-for="line in lines" :key="line.key" class="chart-line" :class="'series-' + line.key" :d="line.path" />
+                </svg>
+                <span v-if="lines.every(line => !line.path)" class="no-reading">暂无有效读数</span>
+                <div v-if="hover" class="chart-inspection" :style="{ '--cursor': hover.fraction * 100 + '%' }">
+                  <div class="chart-guide" aria-hidden="true"></div>
+                  <template v-for="reading in hover.readings" :key="reading.key">
+                    <i v-if="reading.value != null" class="chart-point" :class="'series-' + reading.key" :style="{ top: plotY(reading.value) + '%' }" aria-hidden="true"></i>
+                  </template>
+                  <div class="chart-tooltip" :class="{ 'tooltip-left': hover.fraction > 0.5 }" role="tooltip">
+                    <strong>{{ timeFormat.format(hover.timestamp) }}</strong>
+                    <div v-for="reading in hover.readings" :key="reading.key"><span class="series-label" :class="'series-' + reading.key">{{ reading.label }}</span><b>{{ formatMetric(reading.key, reading.value) }}</b></div>
+                    <span v-if="!hover.readings.length">暂无采样</span>
+                  </div>
+                </div>
+              </div>
+              <div class="history-times"><span>{{ timeFormat.format(history.windowEnd - span) }}</span><span>{{ timeFormat.format(history.windowEnd) }}</span></div>
             </div>
           </div>
-        </div>
-        <div class="history-times"><span>{{ timeFormat.format(history.windowEnd - span) }}</span><span>{{ timeFormat.format(history.windowEnd) }}</span></div>
+        </Transition>
       </div>
       <details class="history-details">
         <summary>逐秒记录 <span>{{ records.length }} 条</span></summary>

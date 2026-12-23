@@ -6,6 +6,7 @@ import ArchiveArt from './ArchiveArt.vue'
 import MetricsPanel from './MetricsPanel.vue'
 import SiteDialog from './SiteDialog.vue'
 import Icon from './Icon.vue'
+import LocalFiles from './LocalFiles.vue'
 
 const sites = ref<Site[]>([])
 const query = ref('')
@@ -42,7 +43,7 @@ function deleted(id: number) {
   editor.value = null
 }
 function shortcut(e: KeyboardEvent) {
-  if (e.key === '/' && !editor.value && !(e.target instanceof HTMLInputElement) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+  if (e.key === '/' && !document.querySelector('dialog[open]') && !(e.target instanceof HTMLInputElement) && !e.metaKey && !e.ctrlKey && !e.altKey) {
     e.preventDefault()
     search.value?.focus()
   }
@@ -62,6 +63,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
       </div></section>
       <MetricsPanel />
     </div>
+    <LocalFiles />
     <section class="collection">
       <div class="collection-head"><h2><Icon name="stack" />网站收藏 <span v-if="!loading && !error" class="count">{{ sites.length }}</span></h2>
         <button class="primary" @click="editor = {mode: 'add'}"><Icon name="plus" />添加网站</button></div>

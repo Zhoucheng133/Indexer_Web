@@ -137,12 +137,17 @@ kbd { border: 1px solid #dcdfd4; color: #79837b; padding: 0 6px; border-radius: 
 .site-dialog.history-dialog { width: min(610px,calc(100% - 24px)) }
 .history-period { color: var(--muted); font-size: 13px; margin: 2px 0 18px }
 .history-fields { display: flex; gap: 4px; flex-wrap: wrap; background: var(--soft); padding: 4px; border-radius: 10px }
-.history-fields button { flex: 1; min-width: 36px; padding: 6px 3px; font-size: 13px; border-radius: 7px; color: var(--muted) }
+.history-fields button { flex: 1; min-width: 36px; padding: 6px 3px; font-size: 13px; border-radius: 7px; color: var(--muted); transition: color .18s ease, background-color .18s ease, box-shadow .18s ease }
 .history-fields button[aria-pressed="true"] { background: var(--panel); color: var(--on-tint); font-weight: 700; box-shadow: 0 1px 4px #131f1712 }
 .history-readings { margin: 19px 0 12px; display: grid; gap: 3px }
-.history-reading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px }
+.history-tab-panels { position: relative; display: flow-root; overflow: clip }
+.history-tab-enter-active, .history-tab-leave-active { transition: opacity .18s ease, transform .18s ease }
+.history-tab-leave-active { position: absolute; inset: 0 0 auto; pointer-events: none }
+.history-tab-enter-from { opacity: 0; transform: translateY(5px) }
+.history-tab-leave-to { opacity: 0; transform: translateY(-5px) }
+.history-reading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px }
 .history-reading span, .history-scale, .history-times { font-size: 12px; color: var(--muted) }
-.history-reading strong { font: 650 22px ui-monospace, monospace; margin-left: 8px }
+.history-reading strong { font: 650 22px ui-monospace, monospace }
 .history-chart { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 5px 8px; color: var(--on-tint); font-variant-numeric: tabular-nums }
 .series-cpu, .series-upload { --series-color: var(--on-tint) }
 .series-memory, .series-download { --series-color: #598c76 }

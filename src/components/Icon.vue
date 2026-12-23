@@ -24,6 +24,11 @@ const paths = {
   trash: 'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7',
   close: 'm6 6 12 12M18 6 6 18',
   folder: 'M3 6h6l2 3h10v11H3z',
+  folderPlus: 'M3 6h6l2 3h10v11H3zm9 6v5m-2.5-2.5h5',
+  drive: 'M6 4h12l3 10v5H3v-5zm-3 10h18m-14 2.5h.01m3 0h.01',
+  file: 'M5 3h9l5 5v13H5zm9 0v5h5M8 13h8m-8 4h5',
+  chevronRight: 'm9 6 6 6-6 6',
+  refresh: 'M20 5v5h-5m5 0A8 8 0 1 0 20 15',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
   moon: 'M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z',
 }
