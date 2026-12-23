@@ -17,6 +17,7 @@ const paths = {
   download: 'M12 4v16m-6-6 6 6 6-6',
   plus: 'M12 5v14M5 12h14',
   logout: 'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
+  history: 'M3 11a9 9 0 1 1 2 7M3 4v7h7m2-5v6l4 2',
   activity: 'M2 12h5l3-7 4 14 3-7h5',
   stack: 'M4 8h16v13H4zM7 5h10m-7-3h4',
   edit: 'm14 5 5 5M4 20l5-1L21 7l-4-4L5 15z',
