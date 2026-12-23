@@ -14,8 +14,8 @@ export interface UploadEntry {
 
 const fileTypeExtensions = {
   'fa-file-image': 'apng avif bmp gif heic heif ico jpeg jpg png psd raw svg tif tiff webp',
-  'fa-file-audio': 'aac aiff flac m4a mid mp3 ogg opus wav wma',
-  'fa-file-video': 'avi flv m4v mkv mov mp4 mpeg mpg webm wmv',
+  'fa-file-audio': 'aac aiff flac m4a mid mp3 oga ogg opus wav wma',
+  'fa-file-video': 'avi flv m4v mkv mov mp4 mpeg mpg ogv webm wmv',
   'fa-file-zipper': '7z bz2 gz rar tar tgz xz zip zst',
   'fa-file-pdf': 'pdf',
   'fa-file-word': 'doc docm docx odt rtf',
@@ -41,6 +41,21 @@ export function filePath(parent: string, name: string) {
 
 export function downloadUrl(path: string) {
   return '/api/files/download?' + new URLSearchParams({ path })
+}
+
+export function previewUrl(path: string) {
+  return '/api/files/preview?' + new URLSearchParams({ path })
+}
+
+const previewTypes = {
+  image: /\.(apng|avif|bmp|gif|ico|jpe?g|png|svg|webp)$/i,
+  video: /\.(m4v|mov|mp4|ogv|webm)$/i,
+  audio: /\.(aac|flac|m4a|mp3|oga|ogg|opus|wav)$/i,
+  pdf: /\.pdf$/i,
+} as const
+
+export function previewType(name: string) {
+  return (Object.keys(previewTypes) as (keyof typeof previewTypes)[]).find(type => previewTypes[type].test(name))
 }
 
 export function fileSize(bytes: number) {
