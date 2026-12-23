@@ -2,8 +2,10 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 
-type Theme = 'auto' | 'light' | 'dark'
-const theme = ref<Theme>('auto')
+import Dropdown from './Dropdown.vue'
+
+const options = [{ value: 'auto', label: '自动' }, { value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }]
+const theme = ref('auto')
 try {
   const saved = localStorage.getItem('indexer-theme')
   if (saved === 'light' || saved === 'dark') theme.value = saved
@@ -20,11 +22,7 @@ onMounted(() => system.addEventListener('change', apply))
 onUnmounted(() => system.removeEventListener('change', apply))
 </script>
 <template>
-  <label class="theme-select">
+  <Dropdown v-model="theme" label="主题模式" :options="options">
     <Icon :name="theme === 'auto' ? 'monitor' : theme === 'light' ? 'sun' : 'moon'" />
-    <select v-model="theme" aria-label="主题模式">
-      <option value="auto">自动</option><option value="light">浅色</option><option value="dark">深色</option>
-    </select>
-    <Icon name="down" />
-  </label>
+  </Dropdown>
 </template>

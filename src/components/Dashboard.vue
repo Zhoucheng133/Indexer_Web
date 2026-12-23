@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { api, errorMessage, type Site } from '../api'
+import { vAutoAnimate } from '@formkit/auto-animate/vue'
+import { api, errorMessage, iconUrl, type Site } from '../api'
 import ArchiveArt from './ArchiveArt.vue'
 import MetricsPanel from './MetricsPanel.vue'
 import SiteDialog from './SiteDialog.vue'
@@ -17,7 +18,7 @@ const categories = computed(() => [...new Set(sites.value.map(site => site.categ
 const filtered = computed(() => {
   const term = query.value.trim().toLowerCase()
   return sites.value.filter(site => (category.value === null || site.category === category.value)
-    && [site.name, site.url, site.description, site.category].some(value => value.toLowerCase().includes(term)))
+    && [site.name, site.url, site.category].some(value => value.toLowerCase().includes(term)))
 })
 const date = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
 async function load() {
@@ -57,7 +58,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
     <div class="overview">
       <section class="hero"><ArchiveArt /><div class="hero-content">
         <p class="date">{{ date }}</p><h1>我的导航台<span>.</span></h1>
-        <label class="search"><Icon name="search" /><input ref="search" v-model="query" type="search" aria-label="搜索网站" placeholder="搜索名称、网址或关键词" /><kbd>/</kbd></label>
+        <label class="search"><Icon name="search" /><input ref="search" v-model="query" type="search" aria-label="搜索网站" placeholder="搜索名称、网址或分类" /><kbd>/</kbd></label>
       </div></section>
       <MetricsPanel />
     </div>
@@ -75,14 +76,13 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
         <p>{{ sites.length ? '试试其他关键词或分类。' : '添加第一个网站，开始整理你的导航台。' }}</p>
         <button v-if="sites.length" class="secondary" @click="resetFilter">清除筛选</button>
       </div>
-      <div v-else class="site-grid">
+      <div v-auto-animate="{ duration: 210 }" class="site-grid">
         <article v-for="site in filtered" :key="site.id" class="site-card">
           <a class="site-link" :href="site.url" target="_blank" rel="noopener noreferrer">
-            <div class="site-top"><span class="site-mark" :class="'tone-' + site.id % 4">{{ [...site.name][0]?.toUpperCase() }}</span><Icon name="external" /></div>
-            <h3>{{ site.name }}</h3><span class="host">{{ hostname(site.url) }}</span>
-            <p v-if="site.description">{{ site.description }}</p>
+            <div class="site-top"><span class="site-mark" :class="'tone-' + site.id % 4"><img v-if="site.icon" :src="iconUrl(site)" alt="" /><template v-else>{{ [...site.name][0]?.toUpperCase() }}</template></span><Icon name="external" /></div>
+            <h3 :title="site.name">{{ site.name }}</h3><span class="host" :title="site.url">{{ hostname(site.url) }}</span>
           </a>
-          <div class="site-foot"><span class="category-label"><Icon name="folder" />{{ site.category || '未分类' }}</span>
+          <div class="site-foot"><span class="category-label"><Icon name="folder" /><span :title="site.category">{{ site.category || '未分类' }}</span></span>
             <button class="icon-btn" :aria-label="'编辑 ' + site.name" title="编辑网站" @click="editor = {mode: 'edit', site}"><Icon name="edit" /></button>
             <button class="icon-btn" :aria-label="'删除 ' + site.name" title="删除网站" @click="editor = {mode: 'delete', site}"><Icon name="trash" /></button>
           </div>
@@ -90,5 +90,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
       </div>
     </section>
   </main>
-  <SiteDialog v-if="editor" :mode="editor.mode" :site="editor.site" :categories="categories.filter(Boolean)" @close="editor = null" @saved="saved" @deleted="deleted" />
+  <Transition name="modal">
+    <SiteDialog v-if="editor" :mode="editor.mode" :site="editor.site" :categories="categories.filter(Boolean)" @close="editor = null" @saved="saved" @deleted="deleted" />
+  </Transition>
 </template>

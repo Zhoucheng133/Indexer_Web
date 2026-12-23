@@ -18,7 +18,11 @@ export interface Site {
   name: string
   url: string
   category: string
-  description: string
+  icon: string
+}
+
+export function iconUrl(site: Site) {
+  return site.icon ? '/api/sites/' + site.id + '/icon?v=' + encodeURIComponent(site.icon) : ''
 }
 
 export type AuthPage = 'login' | 'register'

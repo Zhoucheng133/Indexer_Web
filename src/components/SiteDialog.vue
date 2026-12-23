@@ -1,32 +1,57 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { api, errorMessage, type Site } from '../api'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { api, errorMessage, iconUrl, type Site } from '../api'
+import Dropdown from './Dropdown.vue'
 import Icon from './Icon.vue'
+
 const props = defineProps<{ mode: 'add' | 'edit' | 'delete', site?: Site, categories: string[] }>()
 const emit = defineEmits<{ close: [], saved: [Site], deleted: [number] }>()
 const dialog = ref<HTMLDialogElement>()
-const draft = reactive<Site>({ id: 0, name: '', url: '', description: '', category: '', ...props.site })
+const draft = reactive({ name: props.site?.name ?? '', url: props.site?.url ?? '', category: props.site?.category ?? '' })
+const categories = computed(() => props.categories.map(value => ({ label: value, value })))
 const error = ref('')
 const busy = ref(false)
+const file = ref<File>()
+const preview = ref('')
+const removed = ref(false)
+const currentIcon = computed(() => preview.value || (!removed.value && props.site ? iconUrl(props.site) : ''))
 onMounted(() => dialog.value?.showModal())
+onUnmounted(() => { if (preview.value) URL.revokeObjectURL(preview.value) })
 function dismiss() { if (!busy.value) emit('close') }
+function selectIcon(next?: File) {
+  if (preview.value) URL.revokeObjectURL(preview.value)
+  file.value = next
+  preview.value = next ? URL.createObjectURL(next) : ''
+  removed.value = !next
+}
+function picked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const next = input.files?.[0]
+  input.value = ''
+  if (!next) return
+  if (next.size > 2 * 1024 * 1024) { error.value = '图标文件请控制在 2 MB 以内'; return }
+  error.value = ''
+  selectIcon(next)
+}
 async function save() {
   if (busy.value) return
   busy.value = true
   error.value = ''
   try {
-    if (props.mode === 'delete') {
-      await api.delete('/sites/' + draft.id)
-      emit('deleted', draft.id)
+    if (props.mode === 'delete' && props.site) {
+      await api.delete('/sites/' + props.site.id)
+      emit('deleted', props.site.id)
     } else {
-      const site = { ...draft, url: draft.url.trim(), name: draft.name.trim(), category: draft.category.trim(), description: draft.description.trim() }
-      if (props.mode === 'add') {
-        const { data } = await api.post<Site>('/sites', site)
-        emit('saved', data)
-      } else {
-        await api.put('/sites/' + draft.id, site)
-        emit('saved', site)
-      }
+      const body = new FormData()
+      body.set('name', draft.name.trim())
+      body.set('url', draft.url.trim())
+      body.set('category', draft.category.trim())
+      if (file.value) body.set('icon', file.value)
+      if (removed.value) body.set('removeIcon', 'true')
+      const response = props.mode === 'edit' && props.site
+        ? await api.put<Site>('/sites/' + props.site.id, body)
+        : await api.post<Site>('/sites', body)
+      emit('saved', response.data)
     }
   } catch (e) { error.value = errorMessage(e) }
   finally { busy.value = false }
@@ -40,9 +65,17 @@ async function save() {
       <template v-else>
         <label for="site-name">网站名称</label><input id="site-name" v-model="draft.name" maxlength="100" required placeholder="例如：个人博客" />
         <label for="site-url">网址</label><input id="site-url" v-model="draft.url" type="url" maxlength="2048" required placeholder="https://example.com" />
-        <label for="site-category">分类 <small>选填</small></label><input id="site-category" v-model="draft.category" list="categories" maxlength="40" placeholder="选择或输入分类" />
-        <datalist id="categories"><option v-for="category in categories" :key="category" :value="category" /></datalist>
-        <label for="site-desc">简介 <small>选填</small></label><textarea id="site-desc" v-model="draft.description" maxlength="500" rows="2" placeholder="记录这个网站的用途" />
+        <label for="site-category">分类 <small>选填</small></label>
+        <Dropdown id="site-category" v-model="draft.category" editable label="分类" :options="categories" :maxlength="40" placeholder="选择或输入分类" />
+        <label for="site-icon">网站图标 <small>选填</small></label>
+        <div class="icon-editor">
+          <span class="site-mark tone-2"><img v-if="currentIcon" :src="currentIcon" alt="图标预览" /><template v-else>{{ [...draft.name.trim()][0]?.toUpperCase() || '·' }}</template></span>
+          <label class="file-picker"><Icon name="upload" />{{ currentIcon ? '更换图标' : '上传图标' }}
+            <input id="site-icon" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="icon-hint" @change="picked" />
+          </label>
+          <button v-if="currentIcon" type="button" class="icon-btn" title="移除图标" aria-label="移除图标" @click="selectIcon()"><Icon name="trash" /></button>
+        </div>
+        <small id="icon-hint" class="icon-hint">PNG、JPEG、GIF 或 WebP，最大 2 MB</small>
       </template>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div class="dialog-foot"><button type="button" class="secondary" :disabled="busy" @click="dismiss">取消</button><button :class="mode === 'delete' ? 'danger' : 'primary'" :disabled="busy">{{ busy ? '处理中…' : mode === 'delete' ? '确认删除' : '保存网站' }}</button></div>
