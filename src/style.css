@@ -255,3 +255,8 @@ kbd { border: 1px solid #dcdfd4; color: #79837b; padding: 0 6px; border-radius: 
   .account-name { display: none }.metric > div:first-child { gap: 2px; flex-wrap: wrap }.auth-form { padding: 24px 13px }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, dialog::backdrop { transition: none !important; animation: none !important } }
+
+video-skin {
+  --media-video-border-radius: 9px !important;
+  --media-border-radius: 9px !important;
+}

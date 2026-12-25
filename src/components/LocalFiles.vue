@@ -407,7 +407,8 @@ function saved(message: string) {
 .file-sort { display: inline-flex; align-items: center; gap: 6px; text-align: left }
 .file-sort:hover, th[aria-sort] .file-sort { color: var(--on-tint) }
 .file-table:not(.file-grid) tbody tr { position: relative }
-.file-table:not(.file-grid) tbody tr:not(:last-child)::after {
+/* Anchor to the row, but generate inside a cell to avoid an anonymous table column. */
+.file-table:not(.file-grid) tbody tr:not(:last-child) > .file-check::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -416,7 +417,7 @@ function saved(message: string) {
   pointer-events: none;
   transition: opacity .15s ease;
 }
-.file-table:not(.file-grid) tbody tr.entry-move::after { opacity: .25 }
+.file-table:not(.file-grid) tbody tr.entry-move > .file-check::after { opacity: .25 }
 .file-table tbody tr { transition: background-color .15s }
 .file-table tbody tr:is(:hover, :active) { background: color-mix(in srgb, var(--soft), transparent 50%) }
 .file-table tbody tr:is(.file-selected, .file-move-target), .file-browser .file-move-target { background: var(--tint); color: var(--on-tint) }
