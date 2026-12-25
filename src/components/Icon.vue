@@ -28,6 +28,10 @@ const paths = {
   drive: 'M6 4h12l3 10v5H3v-5zm-3 10h18m-14 2.5h.01m3 0h.01',
   chevronRight: 'm9 6 6 6-6 6',
   refresh: 'M20 5v5h-5m5 0A8 8 0 1 0 20 15',
+  copy: 'M8 8h12v12H8zM4 16V4h12',
+  paste: 'M9 5H5v16h14V5h-4M9 3h6v5H9z',
+  move: 'M3 7V5h6l2 2h10v12H3V7m5 6h8m-3-3 3 3-3 3',
+  undo: 'M9 9H4V4m0 5 4-4m-4 4h10a6 6 0 0 1 0 12h-2',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
   moon: 'M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z',
 }

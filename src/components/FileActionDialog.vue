@@ -7,7 +7,7 @@ import Icon from './Icon.vue'
 const props = defineProps<{ action: FileAction, parent: string }>()
 const emit = defineEmits<{ close: [], saved: [message: string] }>()
 const dialog = ref<HTMLDialogElement>()
-const name = ref(props.action.kind === 'mkdir' ? '' : props.action.entry.name)
+const name = ref(props.action.kind === 'rename' ? props.action.entry.name : '')
 const busy = ref(false)
 const error = ref('')
 const title = { mkdir: '新建文件夹', rename: '重命名', delete: '删除项目' }[props.action.kind]
@@ -27,15 +27,22 @@ async function submit() {
     if (action.kind === 'mkdir') {
       await api.post('/files/directories', { name: name.value }, { params: { path: parent || '.' } })
       emit('saved', '文件夹已创建')
+    } else if (action.kind === 'rename') {
+      await api.patch('/files', { name: name.value }, { params: { path: filePath(parent, action.entry.name) } })
+      emit('saved', '已重命名')
+    } else if (action.entries.length === 1 && action.entries[0]) {
+      await api.delete('/files', {
+        params: { path: filePath(parent, action.entries[0].name) },
+        timeout: 0,
+      })
+      emit('saved', '已删除 1 项')
     } else {
-      const config = { params: { path: filePath(parent, action.entry.name) } }
-      if (action.kind === 'rename') {
-        await api.patch('/files', { name: name.value }, config)
-        emit('saved', '已重命名')
-      } else {
-        await api.delete('/files', config)
-        emit('saved', '已删除')
-      }
+      await api.delete('/files/selection', {
+        params: { path: parent || '.' },
+        data: { names: action.entries.map(entry => entry.name) },
+        timeout: 0,
+      })
+      emit('saved', `已删除 ${action.entries.length} 项`)
     }
   } catch (e) {
     error.value = errorMessage(e)
@@ -52,9 +59,17 @@ async function submit() {
       <button type="button" class="icon-btn" aria-label="关闭" @click="dismiss"><Icon name="close" /></button>
     </div>
     <form @submit.prevent="submit">
-      <p v-if="action.kind === 'delete'" class="delete-message">
-        确定删除「{{ action.entry.name }}」{{ action.entry.directory ? '及其所有内容' : '' }}吗？此操作无法撤销。
-      </p>
+      <template v-if="action.kind === 'delete'">
+        <p v-if="action.entries.length === 1" class="delete-message">
+          确定删除「{{ action.entries[0]?.name }}」{{ action.entries[0]?.directory ? '及其所有内容' : '' }}吗？此操作无法撤销。
+        </p>
+        <template v-else>
+          <p class="delete-message">确定删除以下 {{ action.entries.length }} 项吗？文件夹内的内容也会删除。此操作无法撤销。</p>
+          <ul class="delete-list">
+            <li v-for="entry in action.entries" :key="entry.name" :title="entry.name">{{ entry.name }}</li>
+          </ul>
+        </template>
+      </template>
       <template v-else>
         <label for="local-file-name">名称</label>
         <input id="local-file-name" v-model="name" required :disabled="busy" autofocus />
@@ -69,3 +84,8 @@ async function submit() {
     </form>
   </dialog>
 </template>
+
+<style scoped>
+.delete-list { margin-top: 10px; padding: 8px 12px; max-height: 160px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
+.delete-list li { padding-block: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>

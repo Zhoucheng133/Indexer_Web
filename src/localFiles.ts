@@ -5,7 +5,7 @@ export interface LocalEntry {
   modifiedAt: string
 }
 
-export type FileAction = { kind: 'mkdir' } | { kind: 'rename' | 'delete', entry: LocalEntry }
+export type FileAction = { kind: 'mkdir' } | { kind: 'rename', entry: LocalEntry } | { kind: 'delete', entries: LocalEntry[] }
 
 export interface UploadEntry {
   path: string
