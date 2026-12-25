@@ -406,7 +406,17 @@ function saved(message: string) {
 .file-check input { width: 16px; height: 16px; padding: 0; vertical-align: middle; accent-color: var(--accent); cursor: pointer }
 .file-sort { display: inline-flex; align-items: center; gap: 6px; text-align: left }
 .file-sort:hover, th[aria-sort] .file-sort { color: var(--on-tint) }
-.file-table tr + tr td { border-top: 1px solid var(--line) }
+.file-table:not(.file-grid) tbody tr { position: relative }
+.file-table:not(.file-grid) tbody tr:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
+  transition: opacity .15s ease;
+}
+.file-table:not(.file-grid) tbody tr.entry-move::after { opacity: .25 }
 .file-table tbody tr { transition: background-color .15s }
 .file-table tbody tr:is(:hover, :active) { background: color-mix(in srgb, var(--soft), transparent 50%) }
 .file-table tbody tr:is(.file-selected, .file-move-target), .file-browser .file-move-target { background: var(--tint); color: var(--on-tint) }
@@ -503,7 +513,6 @@ function saved(message: string) {
 .file-grid tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr)); gap: 12px; padding: 12px }
 .file-grid tbody:empty { padding: 0 }
 .file-grid tbody tr { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 8px 6px 4px; border: 1px solid var(--line); border-radius: 10px }
-.file-grid tbody tr td { border: 0 }
 .file-grid tbody .file-check { position: absolute; z-index: 1; top: 10px; left: 10px; width: 24px; height: 24px; border-radius: 6px; background: var(--panel); display: grid; place-items: center }
 .file-grid .file-name { flex-direction: column; gap: 8px; padding: 0 1px 2px }
 .file-grid .file-name .entry-label { max-width: 100% }
