@@ -1,65 +1,45 @@
 <script setup lang="ts">
-import { isAxiosError } from 'axios'
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { api, errorMessage } from '../api'
-import { downloadUrl, droppedEntries, filePath, fileSize, fileTypeIcon, selectedDirectory, uploadForm, type FileAction, type LocalEntry, type UploadEntry } from '../localFiles'
+import { computed, nextTick, ref, watch } from 'vue'
+import { downloadUrl, filePath, fileSize, fileTypeIcon, previewType, type Feedback, type FileAction, type LocalEntry, type TransferKind } from '../localFiles'
+import { columns, useFileBrowser } from '../files/useFileBrowser'
+import { useFileMenu } from '../files/useFileMenu'
+import { useFileDrag } from '../files/useFileDrag'
+import { useUploads } from '../files/useUploads'
+import { useTransfers } from '../files/useTransfers'
+import FileThumbnail from './FileThumbnail.vue'
+import FileFilters from './FileFilters.vue'
 import FileActionDialog from './FileActionDialog.vue'
 import FilePreviewDialog from './FilePreviewDialog.vue'
 import Icon from './Icon.vue'
 
-const directory = ref('')
 const opened = ref(false)
 const dialog = ref<HTMLDialogElement>()
 const trigger = ref<HTMLButtonElement>()
 const closeButton = ref<HTMLButtonElement>()
-const entries = ref<LocalEntry[]>([])
-const loading = ref(true)
-const listError = ref('')
-const feedback = ref<{ text: string, error?: boolean }>()
+const feedback = ref<Feedback>()
 const action = ref<FileAction | null>(null)
 const preview = ref<LocalEntry>()
-const contextMenu = ref<{ entry?: LocalEntry, x: number, y: number }>()
-const menuElement = ref<HTMLElement>()
 const fileList = ref<HTMLElement>()
-const fileInput = ref<HTMLInputElement>()
-const directoryInput = ref<HTMLInputElement>()
-const uploadingDrag = ref(false)
-const selected = ref(new Set<string>())
-const selectionAnchor = ref<string>()
-type FileSelection = { source: string, names: string[] }
-type TransferKind = 'copy' | 'move'
-const clipboard = ref<FileSelection & { kind: TransferKind }>()
-const undo = ref<{ id: string, kind: TransferKind, source: string, destination: string }>()
-const movingDrag = ref<FileSelection>()
-const moveTarget = ref<string>()
 const processing = ref('')
-const moveDragType = 'application/x-indexer-files'
-const upload = ref<{ directory: string, percent: number | null, label: string } | null>(null)
-const columns = [
-  { key: 'name', label: '名称' },
-  { key: 'size', label: '大小' },
-  { key: 'modifiedAt', label: '修改时间' },
-] as const
-type SortKey = (typeof columns)[number]['key']
-const sortKey = ref<SortKey>('name')
-const sortDirection = ref<'ascending' | 'descending'>('ascending')
-const byName = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
-const sortedEntries = computed(() => [...entries.value].sort((a, b) => {
-  if (a.directory !== b.directory) return a.directory ? -1 : 1
-  const comparison = sortKey.value === 'size' ? a.size - b.size
-    : sortKey.value === 'modifiedAt' ? Date.parse(a.modifiedAt) - Date.parse(b.modifiedAt)
-    : byName.compare(a.name, b.name)
-  return (comparison || byName.compare(a.name, b.name)) * (sortDirection.value === 'ascending' ? 1 : -1)
-}))
+let actionTrigger: HTMLButtonElement | undefined
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+
+const { directory, breadcrumbs, parent, entries, sortedEntries, loading, initialized, cancelLoad, listError, query, category,
+  showHidden, grid, resetFilters, sortKey, sortDirection, sortBy, load, selected, allSelected,
+  clearSelection, selectAll, selectEntry, clickCheckbox, selectionFor } = useFileBrowser()
+const { contextMenu, showMenu, keyboardContext, dismissMenu, outsideMenu, menuKeyboard, takeTrigger }
+  = useFileMenu(fileList, closeButton)
+const { upload, fileInput, startUpload, picked, pickDirectory, cancelUpload }
+  = useUploads(directory, processing, feedback, refresh)
 const busy = computed(() => !!upload.value || !!processing.value)
-const canAdd = computed(() => !busy.value && !listError.value && !loading.value)
-const allSelected = computed(() => entries.value.length > 0 && selected.value.size === entries.value.length)
-const cutNames = computed(() => clipboard.value?.kind === 'move' && clipboard.value.source === directory.value
-  ? new Set(clipboard.value.names) : undefined)
+const canAdd = computed(() => !busy.value && !listError.value)
+const { clipboard, cutNames, undo, undoLabel, applyLabel, setPending: prepare, cancelPending, canPaste,
+  paste: applyPending, transfer, undoTransfer, downloadSelection: download }
+  = useTransfers({ directory, dialog, busy, canAdd, processing, feedback, refresh, clearSelection, restoreListFocus })
+const { uploadingDrag, movingDrag, moveTarget, startMove, endMove, dragEnter, dragOver, dragLeave, drop, resetDrag }
+  = useFileDrag(canAdd, selectionFor, (selection, destination) => transfer('move', selection, destination), startUpload)
 const menuCount = computed(() => selectionFor(contextMenu.value?.entry).names.length)
 const menuCountLabel = computed(() => menuCount.value > 1 ? ` ${menuCount.value} 项` : '')
-const undoLabel = computed(() => undo.value?.kind === 'move' ? '撤销移动' : '撤销复制')
-const applyLabel = computed(() => clipboard.value?.kind === 'move' ? '移动到此处' : '粘贴到此处')
 const status = computed(() => {
   if (upload.value) return `${upload.value.label} ${upload.value.directory}`
   if (processing.value) return processing.value
@@ -71,21 +51,49 @@ const status = computed(() => {
   }
   if (selected.value.size) return `已选 ${selected.value.size} 项`
   if (feedback.value) return feedback.value.text
-  return loading.value || listError.value ? '' : `${entries.value.length} 项`
+  if (!initialized.value || listError.value) return ''
+  return sortedEntries.value.length === entries.value.length ? `${entries.value.length} 项`
+    : `显示 ${sortedEntries.value.length} 项，共 ${entries.value.length} 项`
 })
-let dragDepth = 0
-let listing: AbortController | undefined
-let transferring: AbortController | undefined
-let actionTrigger: HTMLButtonElement | undefined
-let menuTrigger: HTMLElement | undefined
 
-const breadcrumbs = computed(() => {
-  const parts = directory.value ? directory.value.split('/') : []
-  return [{ name: 'data', path: '' }, ...parts.map((name, i) => ({ name, path: parts.slice(0, i + 1).join('/') }))]
+function pinLeavingEntry(element: Element) {
+  const row = element as HTMLTableRowElement
+  const { offsetTop, offsetLeft, offsetWidth, offsetHeight } = row
+  const widths = Array.from(row.cells, cell => cell.offsetWidth)
+  row.inert = true
+  Object.assign(row.style, {
+    top: offsetTop + 'px', left: offsetLeft + 'px',
+    width: offsetWidth + 'px', height: offsetHeight + 'px',
+  })
+  if (!grid.value) widths.forEach((width, index) => { row.cells[index]!.style.width = width + 'px' })
+}
+
+function refresh() {
+  if (opened.value) void load()
+}
+
+function setPending(kind: TransferKind, entry?: LocalEntry) {
+  dismissMenu(true)
+  prepare(kind, selectionFor(entry))
+  restoreListFocus()
+}
+
+function paste(destination = directory.value) {
+  dismissMenu(true)
+  applyPending(destination)
+}
+
+function downloadSelection(entry?: LocalEntry) {
+  dismissMenu(true)
+  void download(selectionFor(entry))
+}
+
+watch([loading, movingDrag, query, category, showHidden, grid], () => dismissMenu())
+
+watch([directory, query, category, showHidden, grid], () => {
+  feedback.value = undefined
+  fileList.value?.scrollTo(0, 0)
 })
-const parent = computed(() => breadcrumbs.value.at(-2)?.path ?? '')
-const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
-
 watch(dialog, element => element?.showModal(), { flush: 'post' })
 
 function openFiles() {
@@ -94,13 +102,12 @@ function openFiles() {
 }
 
 function closeFiles() {
+  cancelLoad()
   dismissMenu()
   opened.value = false
   action.value = null
   preview.value = undefined
-  dragDepth = 0
-  uploadingDrag.value = false
-  endMove()
+  resetDrag()
 }
 
 function cancelFiles() {
@@ -119,7 +126,13 @@ function restoreListFocus() {
   })
 }
 
+// A dialog always acts on the directory that was visible when opened.
+function cancelNavigation() {
+  if (initialized.value && loading.value) cancelLoad()
+}
+
 function openAction(next: FileAction, source?: HTMLButtonElement) {
+  cancelNavigation()
   actionTrigger = source
   action.value = next
 }
@@ -136,44 +149,9 @@ function openEntry(entry: LocalEntry, source?: HTMLButtonElement) {
     browse(filePath(directory.value, entry.name))
     return
   }
+  cancelNavigation()
   actionTrigger = source
   preview.value = entry
-}
-
-function sortBy(key: SortKey) {
-  sortDirection.value = sortKey.value === key && sortDirection.value === 'ascending' ? 'descending' : 'ascending'
-  sortKey.value = key
-}
-
-function clearSelection() {
-  selected.value.clear()
-  selectionAnchor.value = undefined
-  restoreListFocus()
-}
-
-function selectAll(checked: boolean) {
-  selected.value = new Set(checked ? entries.value.map(entry => entry.name) : [])
-  selectionAnchor.value = undefined
-}
-
-function selectEntry(entry: LocalEntry, checked: boolean, range: boolean) {
-  const start = range ? sortedEntries.value.findIndex(item => item.name === selectionAnchor.value) : -1
-  const end = sortedEntries.value.indexOf(entry)
-  const names = start >= 0 && end >= 0
-    ? sortedEntries.value.slice(Math.min(start, end), Math.max(start, end) + 1).map(item => item.name)
-    : [entry.name]
-  for (const name of names) {
-    if (checked) selected.value.add(name)
-    else selected.value.delete(name)
-  }
-  if (start < 0) selectionAnchor.value = entry.name
-}
-
-function clickCheckbox(entry: LocalEntry, event: MouseEvent) {
-  selectEntry(entry, event.shiftKey || !selected.value.has(entry.name), event.shiftKey)
-  // A shift-click on an already selected checkbox keeps that checkbox checked.
-  const checkbox = event.currentTarget as HTMLInputElement
-  checkbox.checked = selected.value.has(entry.name)
 }
 
 function clickEntry(entry: LocalEntry, event: MouseEvent) {
@@ -182,106 +160,6 @@ function clickEntry(entry: LocalEntry, event: MouseEvent) {
     return
   }
   openEntry(entry, event.currentTarget as HTMLButtonElement)
-}
-
-function selectionFor(entry?: LocalEntry): FileSelection {
-  const names = entry && !selected.value.has(entry.name) ? [entry.name] : [...selected.value]
-  return { source: directory.value, names }
-}
-
-function setPending(kind: TransferKind, entry?: LocalEntry) {
-  const selection = selectionFor(entry)
-  if (busy.value || !selection.names.length) return
-  dismissMenu(true)
-  clipboard.value = { ...selection, kind }
-  feedback.value = undefined
-  clearSelection()
-}
-
-function cancelPending() {
-  clipboard.value = undefined
-  feedback.value = { text: '已取消待执行操作' }
-  restoreListFocus()
-}
-
-function paste(destination = directory.value) {
-  dismissMenu(true)
-  const pending = clipboard.value
-  if (pending && canPaste(destination)) void transfer(pending.kind, pending, destination)
-}
-
-async function transfer(kind: TransferKind, selection: FileSelection, destination: string) {
-  if (busy.value) return
-  processing.value = kind === 'copy' ? '正在复制…' : '正在移动…'
-  feedback.value = undefined
-  restoreListFocus()
-  try {
-    const response = await api.post('/files/transfer', { source: selection.source || '.', names: selection.names, kind }, {
-      params: { path: destination || '.' },
-      timeout: 0,
-    })
-    const id = response.headers['x-file-undo']
-    undo.value = typeof id === 'string' ? { id, kind, source: selection.source, destination } : undefined
-    clipboard.value = undefined
-    if (directory.value === selection.source) clearSelection()
-    feedback.value = { text: `${kind === 'copy' ? '已复制' : '已移动'} ${selection.names.length} 项` }
-    if (opened.value && (directory.value === selection.source || directory.value === destination)) void load()
-  } catch (e) {
-    feedback.value = { text: errorMessage(e), error: true }
-  } finally {
-    processing.value = ''
-    restoreListFocus()
-  }
-}
-
-async function undoTransfer() {
-  const previous = undo.value
-  if (!previous || busy.value) return
-  const label = undoLabel.value
-  processing.value = '正在撤销…'
-  feedback.value = undefined
-  try {
-    await api.post('/files/transfer/undo', { id: previous.id }, { timeout: 0 })
-    undo.value = undefined
-    feedback.value = { text: `已${label}` }
-    if (opened.value && (directory.value === previous.source || directory.value === previous.destination)) void load()
-  } catch (e) {
-    if (isAxiosError(e) && e.response?.status === 410) undo.value = undefined
-    feedback.value = { text: errorMessage(e), error: true }
-  } finally {
-    processing.value = ''
-    restoreListFocus()
-  }
-}
-
-async function downloadSelection(entry?: LocalEntry) {
-  const { source, names } = selectionFor(entry)
-  const firstName = names[0]
-  if (!firstName || busy.value) return
-  dismissMenu(true)
-  processing.value = '正在准备下载…'
-  feedback.value = undefined
-  try {
-    let url: string
-    if (names.length === 1) {
-      url = downloadUrl(filePath(source, firstName))
-    } else {
-      const response = await api.post<{ url: string }>('/files/downloads', { names }, { params: { path: source || '.' } })
-      url = response.data.url
-    }
-    const link = document.createElement('a')
-    link.href = url
-    link.download = ''
-    link.hidden = true
-    const container = dialog.value ?? document.body
-    container.append(link)
-    link.click()
-    link.remove()
-  } catch (e) {
-    feedback.value = { text: errorMessage(e), error: true }
-  } finally {
-    processing.value = ''
-  }
 }
 
 function deleteSelection(entry?: LocalEntry, trigger?: HTMLButtonElement) {
@@ -293,6 +171,7 @@ function deleteSelection(entry?: LocalEntry, trigger?: HTMLButtonElement) {
 }
 
 function selectionKeyboard(event: KeyboardEvent) {
+  if (event.target instanceof HTMLInputElement && event.target.type !== 'checkbox') return
   if (action.value || preview.value || !event.ctrlKey && !event.metaKey || event.altKey) return
   const key = event.key.toLowerCase()
   if (key === 'a' && !loading.value && !listError.value) {
@@ -310,94 +189,18 @@ function selectionKeyboard(event: KeyboardEvent) {
   }
 }
 
-async function showMenu(event: MouseEvent | KeyboardEvent, entry?: LocalEntry) {
-  event.preventDefault()
-  event.stopPropagation()
-  const target = event.currentTarget as HTMLElement
-  menuTrigger = entry ? target.querySelector<HTMLButtonElement>('.file-name') ?? target : fileList.value ?? target
-  const bounds = menuTrigger.getBoundingClientRect()
-  const x = event instanceof MouseEvent ? event.clientX : bounds.left + 8
-  const y = event instanceof MouseEvent ? event.clientY : bounds.top + 8
-  const menu = { entry, x, y }
-  contextMenu.value = menu
-  await nextTick()
-  const element = menuElement.value
-  if (!element || contextMenu.value?.x !== x || contextMenu.value?.y !== y) return
-  element.style.left = Math.max(6, Math.min(x, window.innerWidth - element.offsetWidth - 6)) + 'px'
-  element.style.top = Math.max(6, Math.min(y, window.innerHeight - element.offsetHeight - 6)) + 'px'
-  element.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus({ preventScroll: true })
-}
-
-function keyboardContext(event: KeyboardEvent, entry?: LocalEntry) {
-  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) void showMenu(event, entry)
-}
-
-function dismissMenu(restore = false) {
-  if (!contextMenu.value) return
-  contextMenu.value = undefined
-  if (restore) (menuTrigger?.isConnected ? menuTrigger : closeButton.value)?.focus({ preventScroll: true })
-  menuTrigger = undefined
-}
-
-function outsideMenu(event: PointerEvent) {
-  if (!menuElement.value?.contains(event.target as Node)) dismissMenu()
-}
-
-function menuKeyboard(event: KeyboardEvent) {
-  if (event.key === 'Escape' || event.key === 'Tab') {
-    event.preventDefault()
-    event.stopPropagation()
-    dismissMenu(true)
-    return
-  }
-  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-  event.preventDefault()
-  const items = Array.from(menuElement.value?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])
-  const index = items.indexOf(document.activeElement as HTMLElement)
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-    : (index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length
-  items[next]?.focus({ preventScroll: true })
-}
-
 function menuOpen(entry: LocalEntry) {
-  const source = menuTrigger as HTMLButtonElement | undefined
-  dismissMenu()
-  openEntry(entry, source)
+  openEntry(entry, takeTrigger())
 }
 
 function menuAction(next: FileAction) {
-  const source = next.kind === 'mkdir' ? undefined : menuTrigger as HTMLButtonElement | undefined
-  dismissMenu()
-  openAction(next, source)
-}
-
-async function load(path = directory.value) {
-  dismissMenu()
-  listing?.abort()
-  const request = new AbortController()
-  listing = request
-  directory.value = path
-  loading.value = true
-  listError.value = ''
-  try {
-    const response = await api.get<LocalEntry[]>('/files', { params: { path: path || '.' }, signal: request.signal })
-    if (!request.signal.aborted) {
-      entries.value = response.data
-      const names = new Set(response.data.map(entry => entry.name))
-      selected.value = new Set([...selected.value].filter(name => names.has(name)))
-      if (selectionAnchor.value && !names.has(selectionAnchor.value)) selectionAnchor.value = undefined
-    }
-  } catch (e) {
-    if (!request.signal.aborted) listError.value = errorMessage(e)
-  } finally {
-    if (!request.signal.aborted) loading.value = false
-  }
+  const source = takeTrigger()
+  openAction(next, next.kind === 'mkdir' ? undefined : source)
 }
 
 function browse(path: string) {
-  if (path === directory.value) return
+  if (path === directory.value && !loading.value) return
   feedback.value = undefined
-  clearSelection()
   void load(path)
 }
 
@@ -407,135 +210,6 @@ function saved(message: string) {
   action.value = null
   void load()
 }
-
-async function startUpload(collect: () => Promise<UploadEntry[]>) {
-  if (busy.value) return
-  const path = directory.value
-  const request = new AbortController()
-  transferring = request
-  feedback.value = undefined
-  upload.value = { directory: path ? filePath('data', path) : 'data', percent: null, label: '正在读取文件…' }
-  try {
-    const items = await collect()
-    if (request.signal.aborted || !items.length) return
-    upload.value.label = '正在上传…'
-    upload.value.percent = 0
-    await api.post('/files/upload', uploadForm(items), {
-      params: { path: path || '.' },
-      signal: request.signal,
-      timeout: 0,
-      onUploadProgress({ loaded, total }) {
-        if (!upload.value || request.signal.aborted || !total) return
-        upload.value.percent = Math.min(100, Math.floor(100 * loaded / total))
-        if (loaded >= total) upload.value.label = '正在保存…'
-      },
-    })
-    if (request.signal.aborted) return
-    const count = new Set(items.map(item => item.path.split('/')[0])).size
-    feedback.value = { text: `已上传 ${count} 项` }
-    if (opened.value && path === directory.value) void load()
-  } catch (e) {
-    if (request.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
-    feedback.value = { text: e instanceof DOMException ? '无法读取所选文件或文件夹' : errorMessage(e), error: true }
-  } finally {
-    upload.value = null
-    transferring = undefined
-  }
-}
-
-function pickDirectory() {
-  const browser = window as Window & { showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle> }
-  const pick = browser.showDirectoryPicker
-  if (pick) {
-    void startUpload(async () => selectedDirectory(await pick.call(browser)))
-  } else {
-    directoryInput.value?.click()
-  }
-}
-
-function picked(event: Event) {
-  const input = event.target as HTMLInputElement
-  const items = Array.from(input.files ?? [], file => ({ path: file.webkitRelativePath || file.name, file }))
-  input.value = ''
-  if (items.length) void startUpload(async () => items)
-}
-
-function startMove(event: DragEvent, entry: LocalEntry) {
-  if (!event.dataTransfer || !canAdd.value) {
-    event.preventDefault()
-    return
-  }
-  dismissMenu()
-  movingDrag.value = selectionFor(entry)
-  event.dataTransfer.setData(moveDragType, 'move')
-  event.dataTransfer.effectAllowed = 'move'
-}
-
-function endMove() {
-  movingDrag.value = undefined
-  moveTarget.value = undefined
-}
-
-function insideSelection(destination: string, selection: FileSelection) {
-  return selection.names.some(name => {
-    const source = filePath(selection.source, name)
-    return destination === source || destination.startsWith(source + '/')
-  })
-}
-
-function canPaste(destination: string) {
-  const pending = clipboard.value
-  return !!pending && canAdd.value && (pending.kind !== 'move' || destination !== pending.source) && !insideSelection(destination, pending)
-}
-
-function destinationAt(event: DragEvent, selection: FileSelection) {
-  const target = (event.target as Element).closest<HTMLElement>('[data-move-target]')?.dataset.moveTarget
-  if (target == null || target === selection.source || !canAdd.value || insideSelection(target, selection)) return undefined
-  return target
-}
-
-function dragEnter(event: DragEvent) {
-  if (!event.dataTransfer?.types.includes('Files')) return
-  dragDepth++
-  uploadingDrag.value = canAdd.value
-}
-
-function dragOver(event: DragEvent) {
-  const data = event.dataTransfer
-  if (!data) return
-  if (movingDrag.value && data.types.includes(moveDragType)) {
-    event.preventDefault()
-    moveTarget.value = destinationAt(event, movingDrag.value)
-    data.dropEffect = moveTarget.value === undefined ? 'none' : 'move'
-  } else if (data.types.includes('Files')) {
-    event.preventDefault()
-    data.dropEffect = canAdd.value ? 'copy' : 'none'
-  }
-}
-
-function dragLeave(event: DragEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) moveTarget.value = undefined
-  if (!event.dataTransfer?.types.includes('Files')) return
-  dragDepth = Math.max(0, dragDepth - 1)
-  if (dragDepth === 0) uploadingDrag.value = false
-}
-
-function drop(event: DragEvent) {
-  uploadingDrag.value = false
-  dragDepth = 0
-  const data = event.dataTransfer
-  if (!data) return
-  const selection = movingDrag.value
-  if (selection && data.types.includes(moveDragType)) {
-    const destination = destinationAt(event, selection)
-    endMove()
-    if (destination !== undefined) void transfer('move', selection, destination)
-  } else if (data.types.includes('Files') && canAdd.value) {
-    void startUpload(() => droppedEntries(data))
-  }
-}
-
-onUnmounted(() => { listing?.abort(); transferring?.abort() })
 </script>
 
 <template>
@@ -571,28 +245,15 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
               <button v-else type="button" :title="crumb.name" :data-move-target="crumb.path" :class="{ 'file-move-target': moveTarget === crumb.path }" @click="browse(crumb.path)">{{ crumb.name }}</button>
             </template>
           </nav>
-          <a v-if="!loading && !listError" class="icon-btn" :href="downloadUrl(directory || '.')" download aria-label="下载当前文件夹" title="下载当前文件夹"><Icon name="download" /></a>
-          <button type="button" class="icon-btn" aria-label="刷新文件列表" title="刷新文件列表" :disabled="loading" @click="load()"><Icon name="refresh" /></button>
+          <a class="icon-btn" :href="downloadUrl(directory || '.')" download aria-label="下载当前文件夹" title="下载当前文件夹"><Icon name="download" /></a>
+          <button type="button" class="icon-btn" aria-label="刷新文件列表" title="刷新文件列表" @click="load()"><Icon name="refresh" :class="{ refreshing: initialized && loading }" /></button>
+          <FileFilters v-model:query="query" v-model:category="category" v-model:show-hidden="showHidden" v-model:grid="grid" />
         </div>
-        <div v-if="!loading && !listError && entries.length" class="file-mobile-sort" aria-label="排序">
-          <button v-for="column in columns" :key="column.key" type="button" :aria-pressed="sortKey === column.key" @click="sortBy(column.key)">
-            {{ column.label }} <span v-if="sortKey === column.key" :aria-label="sortDirection === 'ascending' ? '升序' : '降序'">{{ sortDirection === 'ascending' ? '↑' : '↓' }}</span>
-          </button>
-        </div>
-        <div ref="fileList" class="file-list" tabindex="0" aria-label="文件列表" @keydown="keyboardContext($event)" @scroll="dismissMenu(true)">
-          <div v-if="loading || listError" class="file-empty" role="status">
-            <p>{{ loading ? '正在读取文件…' : listError }}</p>
-            <button v-if="listError" type="button" class="secondary" @click="load()">重试</button>
-          </div>
-          <div v-else-if="!entries.length" class="file-empty">
-            <span class="file-empty-icon"><Icon name="folder" /></span>
-            <strong>这里还没有文件</strong>
-            <p>将文件或文件夹拖到这里上传</p>
-          </div>
-          <table v-else class="file-table">
+        <div ref="fileList" class="file-list" :aria-busy="loading" tabindex="0" aria-label="文件列表" @keydown="keyboardContext($event)" @scroll="dismissMenu(true)">
+          <table class="file-table" :class="{ 'file-grid': grid }">
             <thead>
               <tr>
-                <th class="file-check" scope="col"><input type="checkbox" aria-label="全选" :checked="allSelected" :indeterminate.prop="selected.size > 0 && !allSelected" @change="selectAll(($event.target as HTMLInputElement).checked)" /></th>
+                <th class="file-check" scope="col"><input type="checkbox" aria-label="全选" :disabled="!sortedEntries.length" :checked="allSelected" :indeterminate.prop="selected.size > 0 && !allSelected" @change="selectAll(($event.target as HTMLInputElement).checked)" /></th>
                 <th v-for="column in columns" :key="column.key" scope="col" :class="{ 'file-size': column.key === 'size', 'file-date': column.key === 'modifiedAt' }" :aria-sort="sortKey === column.key ? sortDirection : undefined">
                   <button class="file-sort" type="button" @click="sortBy(column.key)">
                     {{ column.label }} <span v-if="sortKey === column.key" aria-hidden="true">{{ sortDirection === 'ascending' ? '↑' : '↓' }}</span>
@@ -601,7 +262,7 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
                 <th scope="col" class="file-actions-heading">操作</th>
               </tr>
             </thead>
-            <tbody>
+            <TransitionGroup tag="tbody" name="entry" appear :key="grid + ':' + directory" @before-leave="pinLeavingEntry">
               <tr v-for="entry in sortedEntries" :key="entry.name" :data-move-target="entry.directory ? filePath(directory, entry.name) : undefined"
                 :class="{ 'file-selected': selected.has(entry.name), 'file-cut': cutNames?.has(entry.name), 'file-move-target': entry.directory && moveTarget === filePath(directory, entry.name) }"
                 @contextmenu="showMenu($event, entry)" @keydown="keyboardContext($event, entry)" @dragstart="startMove($event, entry)" @dragend="endMove">
@@ -609,8 +270,16 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
                   <input type="checkbox" :aria-label="'选择 ' + entry.name" :checked="selected.has(entry.name)" @click="clickCheckbox(entry, $event)" />
                 </td>
                 <td>
-                  <button type="button" class="file-name" :title="entry.name" :draggable="canAdd" @click="clickEntry(entry, $event)">
-                    <i class="fa-solid file-type" :class="entry.directory ? 'fa-folder' : fileTypeIcon(entry.name)" aria-hidden="true"></i><span>{{ entry.name }}</span>
+                  <button type="button" class="file-name" :title="entry.name" :aria-label="entry.name" :draggable="canAdd" @click="clickEntry(entry, $event)">
+                    <span v-if="grid" class="grid-art">
+                      <FileThumbnail v-if="!entry.directory && entry.size && previewType(entry.name)"
+                        :key="entry.modifiedAt + ':' + entry.size" :path="filePath(directory, entry.name)">
+                        <i class="fa-solid file-type" :class="fileTypeIcon(entry.name)" aria-hidden="true"></i>
+                      </FileThumbnail>
+                      <i v-else class="fa-solid file-type" :class="entry.directory ? 'fa-folder' : fileTypeIcon(entry.name)" aria-hidden="true"></i>
+                    </span>
+                    <i v-else class="fa-solid file-type" :class="entry.directory ? 'fa-folder' : fileTypeIcon(entry.name)" aria-hidden="true"></i>
+                    <span class="entry-label">{{ entry.name }}</span>
                   </button>
                 </td>
                 <td class="file-size" :draggable="canAdd">{{ entry.directory ? '—' : fileSize(entry.size) }}</td>
@@ -623,8 +292,25 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
                   </div>
                 </td>
               </tr>
-            </tbody>
+            </TransitionGroup>
           </table>
+          <div v-if="listError" class="file-empty" role="status">
+            <p>{{ listError }}</p>
+            <button type="button" class="secondary" @click="load()">重试</button>
+          </div>
+          <div v-else-if="!initialized" class="file-empty initial-load" role="status" aria-label="正在读取文件">
+            <Icon name="refresh" class="refreshing" />
+          </div>
+          <div v-else-if="!entries.length" class="file-empty">
+            <span class="file-empty-icon"><Icon name="folder" /></span>
+            <strong>这里还没有文件</strong>
+            <p>将文件或文件夹拖到这里上传</p>
+          </div>
+          <div v-else-if="!sortedEntries.length" class="file-empty" role="status">
+            <span class="file-empty-icon"><Icon name="search" /></span>
+            <strong>没有匹配的项目</strong>
+            <button type="button" class="secondary" @click="resetFilters(); showHidden = true">显示全部项目</button>
+          </div>
         </div>
         <footer class="file-footer">
           <div class="file-footer-status">
@@ -632,12 +318,13 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
             <template v-if="upload">
               <progress aria-label="上传进度" :value="upload.percent ?? undefined" max="100"></progress>
               <strong v-if="upload.percent != null">{{ upload.percent }}%</strong>
+              <button v-if="upload.percent !== 100" type="button" class="file-undo" @click="cancelUpload">取消上传</button>
             </template>
             <button v-if="undo && !clipboard && !upload" type="button" class="file-undo" :disabled="busy" @click="undoTransfer">
               <Icon name="undo" />{{ undoLabel }}
             </button>
           </div>
-          <div class="file-footer-actions" role="group" aria-label="选中项目操作">
+          <div v-if="clipboard || selected.size" class="file-footer-actions" role="group" aria-label="选中项目操作">
             <template v-if="clipboard && !processing">
               <button type="button" class="secondary" :disabled="busy" @click="cancelPending">取消</button>
               <button type="button" class="primary" :disabled="!canPaste(directory)" @click="paste()">
@@ -649,7 +336,7 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
               <button type="button" class="secondary" :disabled="busy" @click="setPending('move')"><Icon name="move" />移动</button>
               <button type="button" class="secondary" :disabled="busy" @click="downloadSelection()"><Icon name="download" />下载</button>
               <button type="button" class="secondary file-delete" :disabled="busy" @click="deleteSelection(undefined, $event.currentTarget as HTMLButtonElement)"><Icon name="trash" />删除</button>
-              <button type="button" class="icon-btn file-clear" aria-label="取消选择" title="取消选择" @click="clearSelection"><Icon name="close" /></button>
+              <button type="button" class="icon-btn file-clear" aria-label="取消选择" title="取消选择" @click="clearSelection(); restoreListFocus()"><Icon name="close" /></button>
             </template>
           </div>
         </footer>
@@ -702,14 +389,14 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
 .file-toolbar .icon { width: 16px; height: 16px }
 .file-browser { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel) }
 .file-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain }
-.file-location { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line) }
+.file-location { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line) }
 .file-up:disabled { opacity: .35; cursor: default }
 .file-breadcrumbs { display: flex; flex: 1; align-items: center; min-width: 0; max-height: 62px; overflow: auto; gap: 4px; flex-wrap: wrap; font-size: 13px }
 .file-breadcrumbs :is(button, span) { min-width: 0; max-width: 100%; padding: 3px 6px; border-radius: 5px; overflow-wrap: anywhere }
 .file-breadcrumbs button:hover { background: var(--soft) }
 .file-breadcrumbs .icon { width: 12px; height: 12px; color: var(--muted) }
 .file-breadcrumbs [aria-current] { font-weight: 650; color: var(--on-tint); background: var(--tint) }
-.file-empty { min-height: 100%; padding: 18px; display: grid; align-content: center; justify-items: center; gap: 5px; color: var(--muted); font-size: 13px; text-align: center }
+.file-empty { min-height: calc(100% - 40px); padding: 18px; display: grid; align-content: center; justify-items: center; gap: 5px; color: var(--muted); font-size: 13px; text-align: center }
 .file-empty strong { color: var(--text); font-size: 15px }
 .file-empty-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 10px; color: var(--on-tint); background: var(--tint) }
 .file-table { width: 100%; table-layout: fixed; font-size: 13px }
@@ -719,10 +406,9 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
 .file-check input { width: 16px; height: 16px; padding: 0; vertical-align: middle; accent-color: var(--accent); cursor: pointer }
 .file-sort { display: inline-flex; align-items: center; gap: 6px; text-align: left }
 .file-sort:hover, th[aria-sort] .file-sort { color: var(--on-tint) }
-.file-mobile-sort { display: none }
 .file-table tr + tr td { border-top: 1px solid var(--line) }
 .file-table tbody tr { transition: background-color .15s }
-.file-table tbody tr:hover, .file-table tbody tr:focus-within { background: color-mix(in srgb, var(--soft), transparent 50%) }
+.file-table tbody tr:is(:hover, :active) { background: color-mix(in srgb, var(--soft), transparent 50%) }
 .file-table tbody tr:is(.file-selected, .file-move-target), .file-browser .file-move-target { background: var(--tint); color: var(--on-tint) }
 .file-table tbody tr.file-cut .file-name { opacity: .55 }
 .file-browser .file-move-target { outline: 1px dashed var(--on-tint); outline-offset: -1px }
@@ -737,7 +423,7 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
 .file-type:is(.fa-file-excel, .fa-file-csv) { --file-icon-color: light-dark(#347456, #99d7b5) }
 .file-type:is(.fa-file-zipper, .fa-file-powerpoint) { --file-icon-color: light-dark(#886326, #e9ca92) }
 .file-type.fa-file { --file-icon-color: var(--muted) }
-.file-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
+.file-name .entry-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
 .file-size { width: 100px; color: var(--muted); font-variant-numeric: tabular-nums }
 .file-date { width: 170px; color: var(--muted); font-variant-numeric: tabular-nums }
 .file-actions-heading { width: 125px; padding-left: 8px }
@@ -765,7 +451,7 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
 .file-drop-enter-from, .file-drop-leave-to { opacity: 0 }
 .file-context-menu { position: fixed; z-index: 4; display: grid; width: 160px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 8px 25px #101b1724; transform-origin: top left }
 .file-context-menu > :is(a, button) { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 8px; border-radius: 6px; font-size: 13px; text-align: start }
-.file-context-menu > :is(a, button):is(:hover, :focus-visible):not(:disabled) { background: var(--soft) }
+.file-context-menu > :is(a, button):is(:hover, :active):not(:disabled) { background: var(--soft) }
 .file-context-menu .icon { width: 16px; height: 16px }
 .file-context-menu.menu-leave-active { pointer-events: none }
 
@@ -775,12 +461,9 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
   .file-close { grid-column: 2 }
   .file-toolbar { grid-column: 1/-1; grid-row: 2; justify-self: start }
   .file-date { display: none }
-  .file-mobile-sort { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px 10px; border-bottom: 1px solid var(--line) }
-  .file-mobile-sort button { padding: 2px 6px; border-radius: 5px; color: var(--muted); font-size: 12px }
-  .file-mobile-sort button[aria-pressed="true"] { color: var(--on-tint); background: var(--tint) }
   .file-size { width: 75px }
   .file-name { padding-inline: 10px; gap: 7px }
-  .file-footer { grid-template-columns: minmax(0, 1fr); grid-template-rows: 32px 34px; gap: 2px; flex-basis: 78px; align-content: center }
+  .file-footer { grid-template-columns: minmax(0, 1fr); gap: 2px; flex-basis: auto; min-height: 44px; padding-block: 5px }
   .file-footer-actions { justify-content: flex-start }
 }
 @media (max-width: 420px) {
@@ -794,4 +477,58 @@ onUnmounted(() => { listing?.abort(); transferring?.abort() })
   .file-footer-actions { gap: 4px }
   .file-footer :is(.secondary, .primary) { padding-inline: 6px }
 }
+
+@media (max-width: 650px) {
+  .file-table:not(.file-grid) tbody { display: block }
+  .file-table:not(.file-grid) tbody tr { display: grid; grid-template-columns: 38px minmax(0, 1fr) 75px 115px }
+  .file-table:not(.file-grid) tbody td { min-width: 0; align-content: center }
+}
+@media (max-width: 420px) {
+  .file-table:not(.file-grid) tbody tr { grid-template-columns: 26px minmax(0, 1fr) 100px }
+}
+.file-grid { display: block }
+.file-grid thead { display: block; position: sticky; top: 0; z-index: 1; background: var(--soft) }
+.file-grid thead tr { display: flex; align-items: center; gap: 12px }
+.file-grid thead th { display: block; width: auto; padding: 8px 4px }
+.file-grid thead .file-check { width: 40px }
+.file-grid thead .file-actions-heading { display: none }
+@media (max-width: 650px) {
+  .file-table { display: block }
+  .file-table thead { display: block; position: sticky; top: 0; z-index: 1; background: var(--soft) }
+  .file-table thead tr { display: flex; align-items: center; gap: 12px }
+  .file-table thead th { display: block; width: auto; padding: 8px 4px }
+  .file-table thead .file-check { width: 38px }
+  .file-table thead .file-actions-heading { display: none }
+}
+.file-grid tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr)); gap: 12px; padding: 12px }
+.file-grid tbody:empty { padding: 0 }
+.file-grid tbody tr { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 8px 6px 4px; border: 1px solid var(--line); border-radius: 10px }
+.file-grid tbody tr td { border: 0 }
+.file-grid tbody .file-check { position: absolute; z-index: 1; top: 10px; left: 10px; width: 24px; height: 24px; border-radius: 6px; background: var(--panel); display: grid; place-items: center }
+.file-grid .file-name { flex-direction: column; gap: 8px; padding: 0 1px 2px }
+.file-grid .file-name .entry-label { max-width: 100% }
+.file-grid .grid-art { display: grid; place-items: center; width: 100%; height: 132px; overflow: hidden; border-radius: 8px; background: var(--bg); pointer-events: none }
+.file-grid .file-type { width: 68px; height: 68px; font-size: 34px; border-radius: 12px }
+.file-grid td.file-size { display: block; text-align: center; width: auto; font-size: 12px }
+.file-grid td.file-date { display: none }
+.file-grid .file-row-actions { justify-content: center }
+@media (max-width: 480px) {
+  .file-grid tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding: 7px }
+  .file-table thead tr { gap: 4px }
+  .file-table thead .file-check { width: 26px }
+  .file-grid .grid-art { height: 110px }
+  .file-grid .file-type { width: 54px; height: 54px; font-size: 26px }
+  .file-location { gap: 5px; padding: 6px 8px }
+}
+
+.file-heading, .file-location, .file-empty:not(.initial-load) { animation: files-in .22s ease-out both }
+.file-location { position: relative; z-index: 2 }
+.file-table tbody { position: relative }
+.file-table tbody tr:is(.entry-enter-active, .entry-leave-active, .entry-move) { transition: opacity .18s ease, transform .2s ease }
+.entry-enter-from, .entry-leave-to { opacity: 0; transform: translateY(5px) }
+.file-table tbody tr.entry-leave-active { position: absolute; pointer-events: none }
+.refreshing { animation: files-spin .85s linear .14s infinite }
+.initial-load { animation: files-in .18s ease .14s backwards }
+@keyframes files-spin { to { transform: rotate(360deg) } }
+@keyframes files-in { from { opacity: 0; transform: translateY(6px) } }
 </style>

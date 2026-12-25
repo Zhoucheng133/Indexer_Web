@@ -1,5 +1,7 @@
 <script setup lang="ts">
 const paths = {
+  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  list: 'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
   layers: 'm3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5',
   monitor: 'M3 4h18v13H3zM8 21h8m-4-4v4',
   down: 'm6 9 6 6 6-6',
