@@ -13,15 +13,15 @@ export interface MetricHistory {
   windowEnd: number
 }
 
-const cpu = { key: 'cpu', label: 'CPU' } as const
-const memory = { key: 'memory', label: '内存' } as const
-const networkFields = [{ key: 'upload', label: '上行' }, { key: 'download', label: '下行' }] as const
-export const usageFields = [cpu, memory, { key: 'storage', label: '存储' }] as const
+const cpu = { key: 'cpu', label: 'cpu' } as const
+const memory = { key: 'memory', label: 'memory' } as const
+const networkFields = [{ key: 'upload', label: 'up' }, { key: 'download', label: 'down' }] as const
+export const usageFields = [cpu, memory, { key: 'storage', label: 'storage' }] as const
 export const historyFields = [cpu, memory, ...networkFields] as const
 export const historyGroups = [
   { key: 'cpu', label: cpu.label, fields: [cpu] },
   { key: 'memory', label: memory.label, fields: [memory] },
-  { key: 'network', label: '网络', fields: networkFields },
+  { key: 'network', label: 'network', fields: networkFields },
 ] as const
 
 export function formatMetric(key: MetricKey, value: number | null | undefined) {

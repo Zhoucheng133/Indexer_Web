@@ -13,6 +13,7 @@
         "pdfjs-dist": "^6.5.438",
         "tailwindcss": "^4.3.5",
         "vue": "^3.5.48",
+        "vue-i18n": "11",
       },
       "devDependencies": {
         "@types/node": "^26.6.12",
@@ -36,6 +37,14 @@
     "@formkit/auto-animate": ["@formkit/auto-animate@0.11.0", "https://registry.npmmirror.com/@formkit/auto-animate/-/auto-animate-0.11.0.tgz", {}, "sha512-UgxBCHi9eh+PvDbuh+E8tLuqIjhewypZ6ueDFSu8cf3BjdGmTUcrt0AGQzKzoZ/TADlX0vS1xQftZpKx084Wpw=="],
 
     "@fortawesome/fontawesome-free": ["@fortawesome/fontawesome-free@7.3.1", "https://registry.npmmirror.com/@fortawesome/fontawesome-free/-/fontawesome-free-7.3.1.tgz", {}, "sha512-wmglKKPDIkgV3aWlZzWECCPoGIkYCulzBwxG9+w7rc5BGapZ6cPMpoPOT8k36J0Ni7PPX6c/rsoMWfS4d1MUMg=="],
+
+    "@intlify/core-base": ["@intlify/core-base@11.6.0", "https://registry.npmmirror.com/@intlify/core-base/-/core-base-11.6.0.tgz", { "dependencies": { "@intlify/devtools-types": "11.6.0", "@intlify/message-compiler": "11.6.0", "@intlify/shared": "11.6.0" } }, "sha512-5v+i88tHejLpY1ERiuqZbWzh/qbOB0KsswoynRJ/TXsWOyiWTB5UM9iis3FKcAX5LEMz+BVSeRTDhl122Sm+6g=="],
+
+    "@intlify/devtools-types": ["@intlify/devtools-types@11.6.0", "https://registry.npmmirror.com/@intlify/devtools-types/-/devtools-types-11.6.0.tgz", { "dependencies": { "@intlify/core-base": "11.6.0", "@intlify/shared": "11.6.0" } }, "sha512-LAAiDxPEXJaC96JYJ4Ig3zNijMjwdp0crPnoV57FybjYSzUSemgaueSw4B1IvwMKy+v6Tuuc24fFtkOYFE82IQ=="],
+
+    "@intlify/message-compiler": ["@intlify/message-compiler@11.6.0", "https://registry.npmmirror.com/@intlify/message-compiler/-/message-compiler-11.6.0.tgz", { "dependencies": { "@intlify/shared": "11.6.0", "source-map-js": "^1.2.2" } }, "sha512-5NEVUXqEmCDhg/uqp07V8POOon/98gXOYpMp4cP5yGsEufcBRRDVvosh+3wPj5vc2a0FnB8KYL7WxvdROW8hrg=="],
+
+    "@intlify/shared": ["@intlify/shared@11.6.0", "https://registry.npmmirror.com/@intlify/shared/-/shared-11.6.0.tgz", {}, "sha512-Qy11Iz3r+Ku0KmbdXUz+yRLvcoZL36mRQpMCkZRhPFSkwW8Q/wtpuHlm8Y9PpAEoYLGqLEEUDvAQG5Rn1APcZw=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "https://registry.npmmirror.com/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 
@@ -182,6 +191,8 @@
     "@vue/compiler-sfc": ["@vue/compiler-sfc@3.5.48", "https://registry.npmmirror.com/@vue/compiler-sfc/-/compiler-sfc-3.5.48.tgz", { "dependencies": { "@babel/parser": "^7.29.12", "@vue/compiler-core": "3.5.48", "@vue/compiler-dom": "3.5.48", "@vue/compiler-ssr": "3.5.48", "@vue/shared": "3.5.48", "estree-walker": "^2.0.2", "magic-string": "^0.30.21", "postcss": "^8.5.32", "source-map-js": "^1.3.0" } }, "sha512-rrjRGfB2DJ46s65ZY7dXjsxaG44inSUEemPYp06WibTFQib8+7lm/eRWuvg5eOT/8+xK/24CFKHg3nihJLvxFQ=="],
 
     "@vue/compiler-ssr": ["@vue/compiler-ssr@3.5.48", "https://registry.npmmirror.com/@vue/compiler-ssr/-/compiler-ssr-3.5.48.tgz", { "dependencies": { "@vue/compiler-dom": "3.5.48", "@vue/shared": "3.5.48" } }, "sha512-rxudMgbXZf8jf0/mUsCtEZd8i/M12aaShdDArimKTMq52saExdGsCR33yt7ylSJHwDFVF3WZp/IGnfRCAMFN1Q=="],
+
+    "@vue/devtools-api": ["@vue/devtools-api@6.6.4", "https://registry.npmmirror.com/@vue/devtools-api/-/devtools-api-6.6.4.tgz", {}, "sha512-sGhTPMuXqZ1rVOk32RylztWkfXTRhuS7vgAKv0zjqk8gbsHkJ7xfFf+jbySxt7tWObEJwyKaHMikV/WGDiQm8g=="],
 
     "@vue/language-core": ["@vue/language-core@3.4.4", "https://registry.npmmirror.com/@vue/language-core/-/language-core-3.4.4.tgz", { "dependencies": { "@volar/language-core": "2.4.35", "@vue/compiler-dom": "^3.5.0", "@vue/shared": "^3.5.0", "alien-signals": "^3.2.1", "entities": "^7.0.1", "muggle-string": "^0.4.1", "path-browserify": "^1.0.1", "picomatch": "^4.0.4" } }, "sha512-FOsM2fR/K2twyC29ZfMvAf2ldW7w5N+GX7pL7n4oyi9bJDvMC7HKLSBUq8CdKUPtcBnqlS4jC9dD1MPa0oGB2Q=="],
 
@@ -342,6 +353,8 @@
     "vscode-uri": ["vscode-uri@3.2.0", "https://registry.npmmirror.com/vscode-uri/-/vscode-uri-3.2.0.tgz", {}, "sha512-m2gXo3bn0G1kT9InzMf07fTbqMbGtyckj3bH5ktLO+1Ssv+yiATZ4dhwaQv9UZWxJh6E9IFGnQyjgWVDWVBDrg=="],
 
     "vue": ["vue@3.5.48", "https://registry.npmmirror.com/vue/-/vue-3.5.48.tgz", { "dependencies": { "@vue/compiler-dom": "3.5.48", "@vue/compiler-sfc": "3.5.48", "@vue/runtime-dom": "3.5.48", "@vue/server-renderer": "3.5.48", "@vue/shared": "3.5.48" }, "peerDependencies": { "typescript": "*" }, "optionalPeers": ["typescript"] }, "sha512-gKZNTRN5XnjUZsCxzP8FmJPh2CjeyQhigwnmCFugna0DrXhPFm6MQJvq2VBaE5sFcargITTOkpExdhUXzn6SOQ=="],
+
+    "vue-i18n": ["vue-i18n@11.6.0", "https://registry.npmmirror.com/vue-i18n/-/vue-i18n-11.6.0.tgz", { "dependencies": { "@intlify/core-base": "11.6.0", "@intlify/devtools-types": "11.6.0", "@intlify/shared": "11.6.0", "@vue/devtools-api": "^6.5.0" }, "peerDependencies": { "vue": "^3.0.0" } }, "sha512-iTzg0Wzy1GNCY4uW0IgmsKGx/qzsHrFbQalo2pLGZ9b8IQLftIhiOJRfEP5Q3jSsmvwfNKoB7VHlQMZnkP6ZXg=="],
 
     "vue-tsc": ["vue-tsc@3.4.4", "https://registry.npmmirror.com/vue-tsc/-/vue-tsc-3.4.4.tgz", { "dependencies": { "@volar/typescript": "2.4.35", "@vue/language-core": "3.4.4" }, "peerDependencies": { "typescript": ">=5.0.0" }, "bin": { "vue-tsc": "./bin/vue-tsc.js" } }, "sha512-30Igwsx8RSOw2/KgDFWRr4wOtcJUXukRzlB8VTLrdNqObCcsFpI/mFs7/0K08YB4L+qe7FugeRKzUEKJIMKojg=="],
 

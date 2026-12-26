@@ -17,8 +17,8 @@ export type TransferKind = 'copy' | 'move'
 export type Feedback = { text: string, error?: boolean }
 
 export const categories = {
-  all: '全部类型', folder: '文件夹', image: '图片', video: '视频', audio: '音频',
-  document: '文档', code: '代码', archive: '压缩包', other: '其他',
+  all: 'allTypes', folder: 'folder', image: 'image', video: 'video', audio: 'audio',
+  document: 'document', code: 'code', archive: 'archive', other: 'other',
 }
 export type Category = keyof typeof categories
 

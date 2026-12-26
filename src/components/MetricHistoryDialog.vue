@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { locale, t } from '../i18n'
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import { formatMetric, historyFields, historyGroups, type HistoryKey, type MetricHistory } from '../metrics'
 import Icon from './Icon.vue'
@@ -15,7 +16,7 @@ const ceiling = computed(() => {
   const range = records.value.reduce((limit, sample) => Math.max(limit, sample.upload ?? 0, sample.download ?? 0), 1024)
   return 2 ** Math.ceil(Math.log2(range))
 })
-const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }))
 const span = 60000
 const windowStart = computed(() => (props.history?.windowEnd ?? 0) - span)
 const pointerFraction = ref<number | null>(null)
@@ -74,31 +75,31 @@ onMounted(() => dialog.value?.showModal())
 </script>
 <template>
   <dialog ref="dialog" class="site-dialog history-dialog" aria-labelledby="history-title" @cancel.self.prevent="emit('close')">
-    <div class="dialog-head"><h2 id="history-title">设备状态历史</h2><button class="icon-btn" type="button" aria-label="关闭历史记录" @click="emit('close')"><Icon name="close" /></button></div>
-    <p class="history-period">最近 1 分钟 · 每秒采样</p>
-    <div class="history-fields" role="group" aria-label="选择指标">
-      <button v-for="group in historyGroups" :key="group.key" type="button" :aria-pressed="selected.key === group.key" @click="selectGroup(group)">{{ group.label }}</button>
+    <div class="dialog-head"><h2 id="history-title">{{ t('historyTitle') }}</h2><button class="icon-btn" type="button" :aria-label="t('closeHistory')" @click="emit('close')"><Icon name="close" /></button></div>
+    <p class="history-period">{{ t('interval') }}</p>
+    <div class="history-fields" role="group" :aria-label="t('chooseMetric')">
+      <button v-for="group in historyGroups" :key="group.key" type="button" :aria-pressed="selected.key === group.key" @click="selectGroup(group)">{{ t(group.label) }}</button>
     </div>
-    <p v-if="failed" class="error" role="status">{{ history ? '连接中断，正在重试。下方为上次读取的记录。' : '暂时无法读取历史记录，正在重试。' }}</p>
-    <p v-if="!records.length" class="history-placeholder" role="status">{{ history ? '等待首条采样记录…' : failed ? '暂无记录' : '正在读取记录…' }}</p>
+    <p v-if="failed" class="error" role="status">{{ history ? t('disconnected') : t('historyFailed') }}</p>
+    <p v-if="!records.length" class="history-placeholder" role="status">{{ history ? t('firstSample') : failed ? t('noRecords') : t('loadingRecords') }}</p>
     <template v-else-if="history">
       <div class="history-tab-panels">
         <Transition name="history-tab" @before-leave="el => el.setAttribute('inert', '')">
           <div :key="selected.key" class="history-tab-content">
             <div class="history-readings">
               <div v-for="field in selected.fields" :key="field.key" class="history-reading">
-                <span :class="['series-label', 'series-' + field.key]">{{ field.label }}</span>
+                <span :class="['series-label', 'series-' + field.key]">{{ t(field.label) }}</span>
                 <strong>{{ formatMetric(field.key, history.current[field.key]) }}</strong>
               </div>
             </div>
             <div class="history-chart">
               <div class="history-scale" aria-hidden="true"><span>{{ formatMetric(axisKey, ceiling) }}</span><span>{{ formatMetric(axisKey, ceiling / 2) }}</span><span>0</span></div>
               <div class="history-plot" @pointerenter="inspect" @pointermove="inspect" @pointerleave="pointerFraction = null" @pointercancel="pointerFraction = null">
-                <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" :aria-label="selected.label + '最近一分钟趋势'">
+                <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" :aria-label="t('trend', { metric: t(selected.label) })">
                   <path class="chart-grid" d="M0 2H600 M0 50H600 M0 98H600" />
                   <path v-for="line in lines" :key="line.key" class="chart-line" :class="'series-' + line.key" :d="line.path" />
                 </svg>
-                <span v-if="lines.every(line => !line.path)" class="no-reading">暂无有效读数</span>
+                <span v-if="lines.every(line => !line.path)" class="no-reading">{{ t('noReadings') }}</span>
                 <div v-if="hover" class="chart-inspection" :style="{ '--cursor': hover.fraction * 100 + '%' }">
                   <div class="chart-guide" aria-hidden="true"></div>
                   <template v-for="reading in hover.readings" :key="reading.key">
@@ -106,8 +107,8 @@ onMounted(() => dialog.value?.showModal())
                   </template>
                   <div class="chart-tooltip" :class="{ 'tooltip-left': hover.fraction > 0.5 }" role="tooltip">
                     <strong>{{ timeFormat.format(hover.timestamp) }}</strong>
-                    <div v-for="reading in hover.readings" :key="reading.key"><span class="series-label" :class="'series-' + reading.key">{{ reading.label }}</span><b>{{ formatMetric(reading.key, reading.value) }}</b></div>
-                    <span v-if="!hover.readings.length">暂无采样</span>
+                    <div v-for="reading in hover.readings" :key="reading.key"><span class="series-label" :class="'series-' + reading.key">{{ t(reading.label) }}</span><b>{{ formatMetric(reading.key, reading.value) }}</b></div>
+                    <span v-if="!hover.readings.length">{{ t('noSample') }}</span>
                   </div>
                 </div>
               </div>
@@ -117,9 +118,9 @@ onMounted(() => dialog.value?.showModal())
         </Transition>
       </div>
       <details class="history-details">
-        <summary>逐秒记录 <span>{{ records.length }} 条</span></summary>
-        <div class="history-scroll" tabindex="0" role="region" aria-label="逐秒采样数据">
-          <table><thead><tr><th scope="col">时间</th><th v-for="field in historyFields" :key="field.key" scope="col">{{ field.label }}</th></tr></thead>
+        <summary>{{ t('records') }} <span>{{ t('samples', records.length) }}</span></summary>
+        <div class="history-scroll" tabindex="0" role="region" :aria-label="t('sampleData')">
+          <table><thead><tr><th scope="col">{{ t('time') }}</th><th v-for="field in historyFields" :key="field.key" scope="col">{{ t(field.label) }}</th></tr></thead>
           <tbody><tr v-for="sample in newestFirst" :key="sample.timestamp"><th scope="row">{{ timeFormat.format(sample.timestamp) }}</th><td v-for="field in historyFields" :key="field.key">{{ formatMetric(field.key, sample[field.key]) }}</td></tr></tbody></table>
         </div>
       </details>

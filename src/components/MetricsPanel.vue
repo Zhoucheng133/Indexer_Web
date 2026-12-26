@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { ref, watch } from 'vue'
 import { api } from '../api'
 import { formatMetric, usageFields, type MetricHistory, type Metrics } from '../metrics'
@@ -44,17 +45,17 @@ watch(showHistory, (expanded, _, onCleanup) => {
 </script>
 <template>
   <section class="metrics-panel">
-    <div class="section-title"><h2><Icon name="activity" />设备状态</h2><div class="metrics-actions">
+    <div class="section-title"><h2><Icon name="activity" />{{ t('status') }}</h2><div class="metrics-actions">
       <span class="os">{{ metrics && (systems[metrics.os] || metrics.os) }}</span>
-      <button ref="trigger" type="button" class="history-trigger" aria-label="查看设备状态历史记录" aria-haspopup="dialog" @click="showHistory = true">历史记录<Icon name="history" /></button>
+      <button ref="trigger" type="button" class="history-trigger" :aria-label="t('viewHistory')" aria-haspopup="dialog" @click="showHistory = true">{{ t('history') }}<Icon name="history" /></button>
     </div></div>
     <div v-for="field in usageFields" :key="field.key" class="metric" :class="field.key">
-      <div><span>{{ field.label }}</span><strong>{{ metrics?.[field.key] == null ? (metrics || failed ? '暂不可用' : '读取中') : formatMetric(field.key, metrics[field.key]) }}</strong></div>
+      <div><span>{{ t(field.label) }}</span><strong>{{ metrics?.[field.key] == null ? (metrics || failed ? t('unavailable') : t('reading')) : formatMetric(field.key, metrics[field.key]) }}</strong></div>
       <div class="track"><i :style="{width: (metrics?.[field.key] ?? 0) + '%'}"></i></div>
     </div>
     <div class="network-row">
-      <div><span><Icon name="up" />上行</span><strong>{{ formatMetric('upload', metrics?.upload) }}</strong></div>
-      <div><span><Icon name="download" />下行</span><strong>{{ formatMetric('download', metrics?.download) }}</strong></div>
+      <div><span><Icon name="up" />{{ t('up') }}</span><strong>{{ formatMetric('upload', metrics?.upload) }}</strong></div>
+      <div><span><Icon name="download" />{{ t('down') }}</span><strong>{{ formatMetric('download', metrics?.download) }}</strong></div>
     </div>
   </section>
   <Transition name="modal" @after-leave="trigger?.focus({ preventScroll: true })">

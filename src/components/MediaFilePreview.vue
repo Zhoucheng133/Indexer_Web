@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { locale } from '../i18n'
 import { nextTick, ref } from 'vue'
 import '@videojs/html/i18n'
 import '@videojs/html/i18n/locales/zh-CN/register'
+import '@videojs/html/i18n/locales/zh-TW/register'
 import '@videojs/html/audio/player'
 import '@videojs/html/audio/skin'
 import '@videojs/html/video/player'
@@ -41,7 +43,7 @@ const vSkin = {
 </script>
 
 <template>
-  <media-i18n lang="zh-CN">
+  <media-i18n :lang="locale">
     <audio-player v-if="type === 'audio'" :aria-label="name">
       <audio-skin v-skin>
         <audio :src="url" preload="metadata" @loadedmetadata="$emit('ready')" @error="$emit('error')" />

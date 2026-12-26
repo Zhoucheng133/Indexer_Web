@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { t } from '../i18n'
+import { computed } from 'vue'
 import { categories, type Category } from '../localFiles'
 import Dropdown from './Dropdown.vue'
 import Icon from './Icon.vue'
 
-const options = Object.entries(categories).map(([value, label]) => ({ value, label }))
+const options = computed(() => Object.entries(categories).map(([value, label]) => ({ value, label: t(label) })))
 const query = defineModel<string>('query', { required: true })
 const category = defineModel<Category>('category', { required: true })
 const showHidden = defineModel<boolean>('showHidden', { required: true })
@@ -14,16 +16,16 @@ const grid = defineModel<boolean>('grid', { required: true })
   <div class="file-filters" @contextmenu.stop>
     <label class="file-search">
       <Icon name="search" />
-      <input v-model="query" type="search" aria-label="搜索当前目录" placeholder="搜索当前目录" autocomplete="off" />
+      <input v-model="query" type="search" :aria-label="t('searchFiles')" :placeholder="t('searchFiles')" autocomplete="off" />
     </label>
-    <Dropdown v-model="category" label="文件类型" :options="options" />
-    <button type="button" class="icon-btn" :aria-pressed="showHidden" aria-label="显示隐藏文件"
-      :title="showHidden ? '隐藏点号开头的项目' : '显示隐藏文件'" @click="showHidden = !showHidden">
+    <Dropdown v-model="category" :label="t('fileType')" :options="options" />
+    <button type="button" class="icon-btn" :aria-pressed="showHidden" :aria-label="t('showHidden')"
+      :title="showHidden ? t('hideHidden') : t('showHidden')" @click="showHidden = !showHidden">
       <Icon :name="showHidden ? 'eye' : 'hidden'" />
     </button>
-    <div class="views" role="group" aria-label="显示方式">
-      <button type="button" class="icon-btn" aria-label="列表视图" title="列表视图" :aria-pressed="!grid" @click="grid = false"><Icon name="list" /></button>
-      <button type="button" class="icon-btn" aria-label="网格视图" title="网格视图" :aria-pressed="grid" @click="grid = true"><Icon name="grid" /></button>
+    <div class="views" role="group" :aria-label="t('view')">
+      <button type="button" class="icon-btn" :aria-label="t('list')" :title="t('list')" :aria-pressed="!grid" @click="grid = false"><Icon name="list" /></button>
+      <button type="button" class="icon-btn" :aria-label="t('grid')" :title="t('grid')" :aria-pressed="grid" @click="grid = true"><Icon name="grid" /></button>
     </div>
   </div>
 </template>

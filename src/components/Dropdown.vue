@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import Icon from './Icon.vue'
 
@@ -77,7 +78,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', outside))
       <input :id="id" ref="control" role="combobox" aria-autocomplete="list" autocomplete="off" :aria-label="label"
         :aria-expanded="expanded" :aria-controls="listId" :aria-activedescendant="activeId" :value="model"
         :maxlength="maxlength" :placeholder="placeholder" @focus="show" @click="show" @input="input" @keydown="keyboard" />
-      <button v-if="options.length" type="button" class="dropdown-toggle" :aria-label="'选择' + label" tabindex="-1"
+      <button v-if="options.length" type="button" class="dropdown-toggle" :aria-label="t('selectNamed', { name: label })" tabindex="-1"
         @pointerdown.prevent @click="() => { const wasOpen = open; control?.focus(); if (wasOpen) open = false; else show() }"><Icon name="down" /></button>
     </template>
     <button v-else ref="control" type="button" class="dropdown-trigger" role="combobox" :aria-label="label"

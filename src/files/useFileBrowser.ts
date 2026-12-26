@@ -1,15 +1,16 @@
+import { locale } from '../i18n'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { api, errorMessage } from '../api'
 import { fileCategory, type Category, type LocalEntry } from '../localFiles'
 import { useSelection } from './useSelection'
 
 export const columns = [
-  { key: 'name', label: '名称' },
-  { key: 'size', label: '大小' },
-  { key: 'modifiedAt', label: '修改时间' },
+  { key: 'name', label: 'name' },
+  { key: 'size', label: 'size' },
+  { key: 'modifiedAt', label: 'modified' },
 ] as const
 type SortKey = (typeof columns)[number]['key']
-const byName = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
+const byName = computed(() => new Intl.Collator(locale.value, { numeric: true, sensitivity: 'base' }))
 
 export function visibleEntries(entries: LocalEntry[], query: string, category: Category, showHidden: boolean,
   sortKey: SortKey, sortDirection: 'ascending' | 'descending') {
@@ -22,8 +23,8 @@ export function visibleEntries(entries: LocalEntry[], query: string, category: C
     if (a.directory !== b.directory) return a.directory ? -1 : 1
     const comparison = sortKey === 'size' ? a.size - b.size
       : sortKey === 'modifiedAt' ? Date.parse(a.modifiedAt) - Date.parse(b.modifiedAt)
-      : byName.compare(a.name, b.name)
-    return (comparison || byName.compare(a.name, b.name)) * (sortDirection === 'ascending' ? 1 : -1)
+      : byName.value.compare(a.name, b.name)
+    return (comparison || byName.value.compare(a.name, b.name)) * (sortDirection === 'ascending' ? 1 : -1)
   })
 }
 

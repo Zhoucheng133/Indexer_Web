@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { onUnmounted, ref, useTemplateRef, type Ref } from 'vue'
 import { api, errorMessage } from '../api'
 import { filePath, selectedDirectory, uploadForm, type UploadEntry, type Feedback } from '../localFiles'
@@ -16,11 +17,11 @@ export function useUploads(
     const request = new AbortController()
     transferring = request
     feedback.value = undefined
-    upload.value = { directory: path ? filePath('data', path) : 'data', percent: null, label: '正在读取文件…' }
+    upload.value = { directory: path ? filePath('data', path) : 'data', percent: null, label: t('readingFiles') }
     try {
       const items = await collect(request.signal)
       if (request.signal.aborted || !items.length) return
-      upload.value.label = '正在上传…'
+      upload.value.label = t('uploading')
       upload.value.percent = 0
       await api.post('/files/upload', uploadForm(items), {
         params: { path: path || '.' },
@@ -29,16 +30,16 @@ export function useUploads(
         onUploadProgress({ loaded, total }) {
           if (!upload.value || request.signal.aborted || !total) return
           upload.value.percent = Math.min(100, Math.floor(100 * loaded / total))
-          if (loaded >= total) upload.value.label = '正在保存…'
+          if (loaded >= total) upload.value.label = t('saving')
         },
       })
       if (request.signal.aborted) return
       const count = new Set(items.map(item => item.path.split('/')[0])).size
-      feedback.value = { text: `已上传 ${count} 项` }
+      feedback.value = { text: t('uploaded', count) }
       if (path === directory.value) refresh()
     } catch (e) {
       if (request.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
-      feedback.value = { text: e instanceof DOMException ? '无法读取所选文件或文件夹' : errorMessage(e), error: true }
+      feedback.value = { text: e instanceof DOMException ? t('readFailed') : errorMessage(e), error: true }
     } finally {
       upload.value = null
       transferring = undefined
@@ -65,7 +66,7 @@ export function useUploads(
   function cancelUpload() {
     if (!transferring || upload.value?.percent === 100) return
     transferring.abort()
-    feedback.value = { text: '已取消上传' }
+    feedback.value = { text: t('uploadCanceled') }
   }
 
   onUnmounted(() => transferring?.abort())

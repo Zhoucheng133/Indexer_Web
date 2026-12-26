@@ -259,3 +259,9 @@ kbd { border: 1px solid #dcdfd4; color: #79837b; padding: 0 6px; border-radius: 
 video-neutral-skin {
   --media-border-radius: 9px;
 }
+
+@media (max-width: 560px) {
+  .topbar-inner { height: auto; min-height: 61px; flex-wrap: wrap; gap: 8px; padding-block: 10px }
+  .header-actions { margin-left: auto }
+  .header-actions .dropdown-trigger { gap: 4px; padding-inline: 6px }
+}

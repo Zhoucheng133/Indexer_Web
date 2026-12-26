@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
 import { api, errorMessage, type AuthPage } from '../api'
@@ -51,33 +52,33 @@ async function submit() {
     <section class="poster">
       <div class="poster-ruler" aria-hidden="true"></div>
       <div class="poster-title"><div class="poster-kicker" lang="en"><i></i> PERSONAL DIRECTORY</div>
-        <h1>个人导航台<span>.</span></h1>
-        <p>收藏常用网站，按分类整理，随时检索。</p>
+        <h1>{{ t('dashboard') }}<span>.</span></h1>
+        <p>{{ t('intro') }}</p>
       </div>
       <ArchiveArt />
       <div class="poster-bottom" aria-hidden="true"><div class="barcode"></div><span>IDX / WEB ARCHIVE</span></div>
     </section>
     <section class="auth-form">
       <div class="form-emblem"><Icon :name="creating ? 'layers' : 'key'" /></div>
-      <h2>{{ creating ? '创建个人账户' : '欢迎回来' }}</h2>
-      <p class="form-subtitle">{{ creating ? '首次使用，设置你的专属导航台账户。' : '登录账户，打开你的个人导航台。' }}</p>
+      <h2>{{ creating ? t('createAccount') : t('welcome') }}</h2>
+      <p class="form-subtitle">{{ creating ? t('setup') : t('signInHint') }}</p>
       <form @submit.prevent="submit">
-        <label for="username">用户名</label>
-        <div class="input-shell"><Icon name="user" /><input id="username" v-model.trim="username" autocomplete="username" maxlength="64" required placeholder="输入用户名" /></div>
-        <label for="password">密码</label>
-        <div class="input-shell"><Icon name="lock" /><input id="password" v-model="password" :type="visible ? 'text' : 'password'" :autocomplete="creating ? 'new-password' : 'current-password'" required :placeholder="creating ? '设置密码' : '输入密码'" /><button class="icon-btn" type="button" :aria-label="visible ? '隐藏密码' : '显示密码'" @click="visible = !visible"><Icon :name="visible ? 'hidden' : 'eye'" /></button></div>
+        <label for="username">{{ t('username') }}</label>
+        <div class="input-shell"><Icon name="user" /><input id="username" v-model.trim="username" autocomplete="username" maxlength="64" required :placeholder="t('enterUsername')" /></div>
+        <label for="password">{{ t('password') }}</label>
+        <div class="input-shell"><Icon name="lock" /><input id="password" v-model="password" :type="visible ? 'text' : 'password'" :autocomplete="creating ? 'new-password' : 'current-password'" required :placeholder="creating ? t('setPassword') : t('enterPassword')" /><button class="icon-btn" type="button" :aria-label="visible ? t('hidePassword') : t('showPassword')" @click="visible = !visible"><Icon :name="visible ? 'hidden' : 'eye'" /></button></div>
         <template v-if="creating">
-          <label for="confirm-password">确认密码</label>
+          <label for="confirm-password">{{ t('confirmPassword') }}</label>
           <div class="input-shell">
             <Icon name="lock" />
-            <input id="confirm-password" ref="confirmationInput" v-model="confirmation" :type="visible ? 'text' : 'password'" autocomplete="new-password" required placeholder="再次输入密码" :aria-invalid="mismatch" :aria-describedby="mismatch ? 'confirmation-error' : undefined" />
+            <input id="confirm-password" ref="confirmationInput" v-model="confirmation" :type="visible ? 'text' : 'password'" autocomplete="new-password" required :placeholder="t('repeatPassword')" :aria-invalid="mismatch" :aria-describedby="mismatch ? 'confirmation-error' : undefined" />
           </div>
-          <p v-if="mismatch" id="confirmation-error" class="error" role="alert">两次输入的密码不一致</p>
+          <p v-if="mismatch" id="confirmation-error" class="error" role="alert">{{ t('mismatch') }}</p>
         </template>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <button class="primary auth-submit" :disabled="busy">{{ busy ? '请稍候…' : creating ? '创建账户' : '登录' }}<Icon name="arrow" /></button>
+        <button class="primary auth-submit" :disabled="busy">{{ busy ? t('wait') : creating ? t('register') : t('login') }}<Icon name="arrow" /></button>
       </form>
-      <div v-if="creating" class="auth-note"><Icon name="lock" />此导航台仅支持一个账户，注册后将关闭入口。</div>
+      <div v-if="creating" class="auth-note"><Icon name="lock" />{{ t('single') }}</div>
     </section>
   </main>
 </template>

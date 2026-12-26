@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api'
 
@@ -28,9 +29,9 @@ onUnmounted(() => request.abort())
 
 <template>
   <pre v-if="small" class="text-thumb">{{ text }}</pre>
-  <p v-else-if="text === ''" role="status">空文件</p>
+  <p v-else-if="text === ''" role="status">{{ t('emptyFile') }}</p>
   <div v-else-if="text" class="text-preview">
-    <p v-if="truncated" role="status">仅显示前 1 MiB，下载后可查看全文。</p>
+    <p v-if="truncated" role="status">{{ t('truncated') }}</p>
     <pre tabindex="0">{{ text }}</pre>
   </div>
 </template>

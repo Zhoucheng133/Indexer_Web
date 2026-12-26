@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { isAxiosError } from 'axios'
 import { computed, ref, type Ref } from 'vue'
 import { api, errorMessage } from '../api'
@@ -21,8 +22,8 @@ export function useTransfers(context: TransferContext) {
   const undo = ref<{ id: string, kind: TransferKind, source: string, destination: string }>()
   const cutNames = computed(() => clipboard.value?.kind === 'move' && clipboard.value.source === directory.value
     ? new Set(clipboard.value.names) : undefined)
-  const undoLabel = computed(() => undo.value?.kind === 'move' ? '撤销移动' : '撤销复制')
-  const applyLabel = computed(() => clipboard.value?.kind === 'move' ? '移动到此处' : '粘贴到此处')
+  const undoLabel = computed(() => undo.value?.kind === 'move' ? t('undoMove') : t('undoCopy'))
+  const applyLabel = computed(() => clipboard.value?.kind === 'move' ? t('moveHere') : t('pasteHere'))
 
   function canPaste(destination: string) {
     const pending = clipboard.value
@@ -38,7 +39,7 @@ export function useTransfers(context: TransferContext) {
 
   function cancelPending() {
     clipboard.value = undefined
-    feedback.value = { text: '已取消待执行操作' }
+    feedback.value = { text: t('canceled') }
     restoreListFocus()
   }
 
@@ -49,7 +50,7 @@ export function useTransfers(context: TransferContext) {
 
   async function transfer(kind: TransferKind, selection: FileSelection, destination: string) {
     if (busy.value) return
-    processing.value = kind === 'copy' ? '正在复制…' : '正在移动…'
+    processing.value = kind === 'copy' ? t('copying') : t('moving')
     feedback.value = undefined
     restoreListFocus()
     try {
@@ -61,7 +62,7 @@ export function useTransfers(context: TransferContext) {
       undo.value = typeof id === 'string' ? { id, kind, source: selection.source, destination } : undefined
       clipboard.value = undefined
       if (directory.value === selection.source) clearSelection()
-      feedback.value = { text: `${kind === 'copy' ? '已复制' : '已移动'} ${selection.names.length} 项` }
+      feedback.value = { text: t(kind === 'copy' ? 'copyDone' : 'moveDone', selection.names.length) }
       if (directory.value === selection.source || directory.value === destination) refresh()
     } catch (e) {
       feedback.value = { text: errorMessage(e), error: true }
@@ -74,13 +75,12 @@ export function useTransfers(context: TransferContext) {
   async function undoTransfer() {
     const previous = undo.value
     if (!previous || busy.value) return
-    const label = undoLabel.value
-    processing.value = '正在撤销…'
+    processing.value = t('undoing')
     feedback.value = undefined
     try {
       await api.post('/files/transfer/undo', { id: previous.id }, { timeout: 0 })
       undo.value = undefined
-      feedback.value = { text: `已${label}` }
+      feedback.value = { text: t(previous.kind === 'move' ? 'moveUndone' : 'copyUndone') }
       if (directory.value === previous.source || directory.value === previous.destination) refresh()
     } catch (e) {
       if (isAxiosError(e) && e.response?.status === 410) undo.value = undefined
@@ -95,7 +95,7 @@ export function useTransfers(context: TransferContext) {
     const { source, names } = selection
     const firstName = names[0]
     if (!firstName || busy.value) return
-    processing.value = '正在准备下载…'
+    processing.value = t('preparing')
     feedback.value = undefined
     try {
       let url: string

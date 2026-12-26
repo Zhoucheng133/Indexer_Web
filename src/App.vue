@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Dropdown from './components/Dropdown.vue'
+import { languages, locale, t } from './i18n'
 import { onMounted, onUnmounted, ref } from 'vue'
 import axios from 'axios'
 import { api, errorMessage, type AuthPage } from './api'
@@ -45,12 +47,12 @@ onUnmounted(() => api.interceptors.response.eject(interceptor))
 <template>
   <header class="topbar"><div class="topbar-inner">
     <div class="brand"><span class="brand-icon"><Icon name="layers" /></span>Indexer<span class="brand-dot">.</span></div>
-    <div class="header-actions"><ThemeSelect /><template v-if="page === 'home'">
-      <span class="account-name">{{ username }}</span><button class="icon-btn" title="退出登录" aria-label="退出登录" :disabled="loggingOut" @click="logout"><Icon name="logout" /></button>
+    <div class="header-actions"><Dropdown v-model="locale" :label="t('language')" :options="languages" /><ThemeSelect /><template v-if="page === 'home'">
+      <span class="account-name">{{ username }}</span><button class="icon-btn" :title="t('logout')" :aria-label="t('logout')" :disabled="loggingOut" @click="logout"><Icon name="logout" /></button>
     </template></div>
   </div></header>
   <p v-if="error && page === 'home'" class="error global-error" role="alert">{{ error }}</p>
   <AuthForm v-if="page === 'login' || page === 'register'" :page="page" @registered="enter('login')" @success="name => enter('home', name)" />
   <Dashboard v-else-if="page === 'home'" />
-  <main v-else class="loading" role="status">{{ page === 'loading' ? '正在打开导航台…' : error }} <button v-if="page === 'error'" class="secondary" @click="initialize">重新连接</button></main>
+  <main v-else class="loading" role="status">{{ page === 'loading' ? t('opening') : error }} <button v-if="page === 'error'" class="secondary" @click="initialize">{{ t('reconnect') }}</button></main>
 </template>

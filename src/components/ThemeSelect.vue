@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { t } from '../i18n'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 
 import Dropdown from './Dropdown.vue'
 
-const options = [{ value: 'auto', label: '自动' }, { value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }]
+const options = computed(() => [{ value: 'auto', label: t('auto') }, { value: 'light', label: t('light') }, { value: 'dark', label: t('dark') }])
 const theme = ref('auto')
 try {
   const saved = localStorage.getItem('indexer-theme')
@@ -22,7 +23,7 @@ onMounted(() => system.addEventListener('change', apply))
 onUnmounted(() => system.removeEventListener('change', apply))
 </script>
 <template>
-  <Dropdown v-model="theme" label="主题模式" :options="options">
+  <Dropdown v-model="theme" :label="t('theme')" :options="options">
     <Icon :name="theme === 'auto' ? 'monitor' : theme === 'light' ? 'sun' : 'moon'" />
   </Dropdown>
 </template>

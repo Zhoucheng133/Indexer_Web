@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { onMounted, onUnmounted, ref } from 'vue'
@@ -72,12 +73,12 @@ onUnmounted(() => {
   <canvas v-if="small" ref="canvas" class="pdf-thumb" />
   <div v-else class="pdf-preview">
     <div v-if="total > 1" class="pdf-pages">
-      <button type="button" class="secondary" :disabled="busy || current === 1" @click="renderPage(current - 1)">上一页</button>
+      <button type="button" class="secondary" :disabled="busy || current === 1" @click="renderPage(current - 1)">{{ t('prev') }}</button>
       <span aria-live="polite">{{ current }} / {{ total }}</span>
-      <button type="button" class="secondary" :disabled="busy || current === total" @click="renderPage(current + 1)">下一页</button>
+      <button type="button" class="secondary" :disabled="busy || current === total" @click="renderPage(current + 1)">{{ t('next') }}</button>
     </div>
     <div class="pdf-page">
-      <canvas ref="canvas" role="img" :aria-label="'PDF 第 ' + current + ' 页'"></canvas>
+      <canvas ref="canvas" role="img" :aria-label="t('page', { page: current })"></canvas>
     </div>
   </div>
 </template>

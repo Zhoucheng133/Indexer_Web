@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n'
 import { defineAsyncComponent, onMounted, ref } from 'vue'
 import { downloadUrl, fileSize, fileTypeIcon, previewType, previewUrl, type LocalEntry } from '../localFiles'
 import TextFilePreview from './TextFilePreview.vue'
@@ -22,14 +23,14 @@ onMounted(() => dialog.value?.showModal())
     <div class="dialog-head preview-head">
       <i class="fa-solid" :class="fileTypeIcon(entry.name)" aria-hidden="true"></i>
       <h2 id="file-preview-name" :title="entry.name">{{ entry.name }}</h2>
-      <button type="button" class="icon-btn" aria-label="关闭预览" :autofocus="type !== 'video'" @click="emit('close')"><Icon name="close" /></button>
+      <button type="button" class="icon-btn" :aria-label="t('closePreview')" :autofocus="type !== 'video'" @click="emit('close')"><Icon name="close" /></button>
     </div>
     <div v-if="!type || failed" class="preview-unavailable" role="status">
-      <strong>{{ failed ? '无法加载此文件的预览' : '此文件无法预览' }}</strong>
-      <p>是否下载该文件？</p>
+      <strong>{{ failed ? t('previewFailed') : t('noPreview') }}</strong>
+      <p>{{ t('askDownload') }}</p>
     </div>
     <div v-else class="preview-content" :class="{ ready }" :aria-busy="!ready" :tabindex="type === 'video' ? -1 : undefined" :autofocus="type === 'video'">
-      <span v-if="!ready" class="preview-spinner" role="status" aria-label="正在加载预览"></span>
+      <span v-if="!ready" class="preview-spinner" role="status" :aria-label="t('loadingPreview')"></span>
       <img v-if="type === 'image'" :src="url" :alt="entry.name" @load="ready = true" @error="failed = true" />
       <PdfPreview v-else-if="type === 'pdf'" :url="url" @loading="ready = false" @ready="ready = true" @error="failed = true" />
       <TextFilePreview v-else-if="type === 'text'" :path="path" @ready="ready = true" @error="failed = true" />
@@ -37,8 +38,8 @@ onMounted(() => dialog.value?.showModal())
     </div>
     <div class="dialog-foot preview-foot">
       <span>{{ fileSize(entry.size) }}</span>
-      <button v-if="!type || failed" type="button" class="secondary" @click="emit('close')">取消</button>
-      <a class="primary" :href="downloadUrl(path)" download><Icon name="download" />下载文件</a>
+      <button v-if="!type || failed" type="button" class="secondary" @click="emit('close')">{{ t('cancel') }}</button>
+      <a class="primary" :href="downloadUrl(path)" download><Icon name="download" />{{ t('downloadFile') }}</a>
     </div>
   </dialog>
 </template>

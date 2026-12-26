@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { t } from '../i18n'
+import { computed, onMounted, ref } from 'vue'
 import { api, errorMessage } from '../api'
 import { filePath, type FileAction } from '../localFiles'
 import Icon from './Icon.vue'
@@ -10,7 +11,7 @@ const dialog = ref<HTMLDialogElement>()
 const name = ref(props.action.kind === 'rename' ? props.action.entry.name : '')
 const busy = ref(false)
 const error = ref('')
-const title = { mkdir: '新建文件夹', rename: '重命名', delete: '删除项目' }[props.action.kind]
+const title = computed(() => ({ mkdir: t('mkdir'), rename: t('rename'), delete: t('deleteItems') })[props.action.kind])
 
 onMounted(() => dialog.value?.showModal())
 
@@ -26,23 +27,23 @@ async function submit() {
     const { action, parent } = props
     if (action.kind === 'mkdir') {
       await api.post('/files/directories', { name: name.value }, { params: { path: parent || '.' } })
-      emit('saved', '文件夹已创建')
+      emit('saved', t('created'))
     } else if (action.kind === 'rename') {
       await api.patch('/files', { name: name.value }, { params: { path: filePath(parent, action.entry.name) } })
-      emit('saved', '已重命名')
+      emit('saved', t('renamed'))
     } else if (action.entries.length === 1 && action.entries[0]) {
       await api.delete('/files', {
         params: { path: filePath(parent, action.entries[0].name) },
         timeout: 0,
       })
-      emit('saved', '已删除 1 项')
+      emit('saved', t('deleted', 1))
     } else {
       await api.delete('/files/selection', {
         params: { path: parent || '.' },
         data: { names: action.entries.map(entry => entry.name) },
         timeout: 0,
       })
-      emit('saved', `已删除 ${action.entries.length} 项`)
+      emit('saved', t('deleted', action.entries.length))
     }
   } catch (e) {
     error.value = errorMessage(e)
@@ -56,29 +57,29 @@ async function submit() {
   <dialog ref="dialog" class="site-dialog" aria-labelledby="file-action-title" @cancel.self.prevent="dismiss">
     <div class="dialog-head">
       <h2 id="file-action-title">{{ title }}</h2>
-      <button type="button" class="icon-btn" aria-label="关闭" @click="dismiss"><Icon name="close" /></button>
+      <button type="button" class="icon-btn" :aria-label="t('close')" @click="dismiss"><Icon name="close" /></button>
     </div>
     <form @submit.prevent="submit">
       <template v-if="action.kind === 'delete'">
         <p v-if="action.entries.length === 1" class="delete-message">
-          确定删除「{{ action.entries[0]?.name }}」{{ action.entries[0]?.directory ? '及其所有内容' : '' }}吗？此操作无法撤销。
+          {{ t(action.entries[0]?.directory ? 'removeFolder' : 'removeFile', { name: action.entries[0]?.name }) }}
         </p>
         <template v-else>
-          <p class="delete-message">确定删除以下 {{ action.entries.length }} 项吗？文件夹内的内容也会删除。此操作无法撤销。</p>
+          <p class="delete-message">{{ t('removeMany', action.entries.length) }}</p>
           <ul class="delete-list">
             <li v-for="entry in action.entries" :key="entry.name" :title="entry.name">{{ entry.name }}</li>
           </ul>
         </template>
       </template>
       <template v-else>
-        <label for="local-file-name">名称</label>
+        <label for="local-file-name">{{ t('name') }}</label>
         <input id="local-file-name" v-model="name" required :disabled="busy" autofocus />
       </template>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div class="dialog-foot">
-        <button type="button" class="secondary" :disabled="busy" @click="dismiss">取消</button>
+        <button type="button" class="secondary" :disabled="busy" @click="dismiss">{{ t('cancel') }}</button>
         <button :class="action.kind === 'delete' ? 'danger' : 'primary'" :disabled="busy">
-          {{ busy ? '处理中…' : action.kind === 'delete' ? '确认删除' : action.kind === 'rename' ? '保存名称' : '创建' }}
+          {{ busy ? t('busy') : action.kind === 'delete' ? t('confirmDelete') : action.kind === 'rename' ? t('saveName') : t('create') }}
         </button>
       </div>
     </form>

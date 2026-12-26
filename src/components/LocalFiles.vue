@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { locale, t } from '../i18n'
 import { computed, nextTick, ref, watch } from 'vue'
 import { downloadUrl, filePath, fileSize, fileTypeIcon, previewType, type Feedback, type FileAction, type LocalEntry, type TransferKind } from '../localFiles'
 import { columns, useFileBrowser } from '../files/useFileBrowser'
@@ -22,7 +23,7 @@ const preview = ref<LocalEntry>()
 const fileList = ref<HTMLElement>()
 const processing = ref('')
 let actionTrigger: HTMLButtonElement | undefined
-const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }))
 
 const { directory, breadcrumbs, parent, entries, sortedEntries, loading, initialized, cancelLoad, listError, query, category,
   showHidden, grid, resetFilters, sortKey, sortDirection, sortBy, load, selected, allSelected,
@@ -39,21 +40,21 @@ const { clipboard, cutNames, undo, undoLabel, applyLabel, setPending: prepare, c
 const { uploadingDrag, movingDrag, moveTarget, startMove, endMove, dragEnter, dragOver, dragLeave, drop, resetDrag }
   = useFileDrag(canAdd, selectionFor, (selection, destination) => transfer('move', selection, destination), startUpload)
 const menuCount = computed(() => selectionFor(contextMenu.value?.entry).names.length)
-const menuCountLabel = computed(() => menuCount.value > 1 ? ` ${menuCount.value} 项` : '')
+const menuCountLabel = computed(() => menuCount.value > 1 ? ` ${t('items', menuCount.value)}` : '')
 const status = computed(() => {
   if (upload.value) return `${upload.value.label} ${upload.value.directory}`
   if (processing.value) return processing.value
   if (feedback.value?.error) return feedback.value.text
-  if (movingDrag.value) return `将 ${movingDrag.value.names.length} 项拖到目标文件夹`
+  if (movingDrag.value) return t('dragItems', movingDrag.value.names.length)
   if (clipboard.value) {
-    const operation = clipboard.value.kind === 'move' ? '移动' : '复制'
-    return `待${operation} ${clipboard.value.names.length} 项，选择目标文件夹`
+    const key = clipboard.value.kind === 'move' ? 'movePending' : 'copyPending'
+    return t(key, clipboard.value.names.length)
   }
-  if (selected.value.size) return `已选 ${selected.value.size} 项`
+  if (selected.value.size) return t('selected', selected.value.size)
   if (feedback.value) return feedback.value.text
   if (!initialized.value || listError.value) return ''
-  return sortedEntries.value.length === entries.value.length ? `${entries.value.length} 项`
-    : `显示 ${sortedEntries.value.length} 项，共 ${entries.value.length} 项`
+  return sortedEntries.value.length === entries.value.length ? t('items', entries.value.length)
+    : t('showing', { shown: sortedEntries.value.length, total: entries.value.length })
 })
 
 function pinLeavingEntry(element: Element) {
@@ -214,22 +215,22 @@ function saved(message: string) {
 
 <template>
   <button ref="trigger" type="button" class="secondary local-files-trigger" aria-haspopup="dialog" @click="openFiles">
-    <Icon name="drive" />本地文件
+    <Icon name="drive" />{{ t('files') }}
   </button>
   <Transition name="modal" @after-leave="restoreFocus">
     <dialog v-if="opened" ref="dialog" class="site-dialog local-files" aria-labelledby="local-files-title" @pointerdown.capture="outsideMenu" @keydown="selectionKeyboard" @cancel.self.prevent="cancelFiles">
       <div class="dialog-head file-heading">
-        <h2 id="local-files-title"><Icon name="drive" />本地文件</h2>
-        <button ref="closeButton" type="button" class="icon-btn file-close" aria-label="关闭本地文件" autofocus @click="closeFiles"><Icon name="close" /></button>
+        <h2 id="local-files-title"><Icon name="drive" />{{ t('files') }}</h2>
+        <button ref="closeButton" type="button" class="icon-btn file-close" :aria-label="t('closeFiles')" autofocus @click="closeFiles"><Icon name="close" /></button>
         <div class="file-toolbar">
           <button type="button" class="secondary" :disabled="!canAdd" @click="openAction({ kind: 'mkdir' }, $event.currentTarget as HTMLButtonElement)">
-            <Icon name="folderPlus" />新建文件夹
+            <Icon name="folderPlus" />{{ t('mkdir') }}
           </button>
           <button type="button" class="secondary" :disabled="!canAdd" @click="pickDirectory">
-            <Icon name="folder" />上传文件夹
+            <Icon name="folder" />{{ t('uploadFolder') }}
           </button>
           <button type="button" class="primary" :disabled="!canAdd" @click="fileInput?.click()">
-            <Icon name="upload" />上传文件
+            <Icon name="upload" />{{ t('uploadFiles') }}
           </button>
           <input ref="fileInput" type="file" multiple hidden @change="picked" />
           <input ref="directoryInput" type="file" webkitdirectory multiple hidden @change="picked" />
@@ -237,29 +238,29 @@ function saved(message: string) {
       </div>
       <div class="file-browser" @contextmenu="showMenu($event)" @dragenter="dragEnter" @dragover="dragOver" @dragleave="dragLeave" @drop.prevent="drop">
         <div class="file-location">
-          <button type="button" class="icon-btn file-up" :disabled="!directory" :data-move-target="directory ? parent : undefined" :class="{ 'file-move-target': directory && moveTarget === parent }" aria-label="返回上一级" title="返回上一级" @click="browse(parent)"><Icon name="up" /></button>
-          <nav class="file-breadcrumbs" aria-label="文件路径">
+          <button type="button" class="icon-btn file-up" :disabled="!directory" :data-move-target="directory ? parent : undefined" :class="{ 'file-move-target': directory && moveTarget === parent }" :aria-label="t('parent')" :title="t('parent')" @click="browse(parent)"><Icon name="up" /></button>
+          <nav class="file-breadcrumbs" :aria-label="t('path')">
             <template v-for="(crumb, index) in breadcrumbs" :key="crumb.path">
               <Icon v-if="index" name="chevronRight" />
               <span v-if="crumb.path === directory" aria-current="location" :title="crumb.name">{{ crumb.name }}</span>
               <button v-else type="button" :title="crumb.name" :data-move-target="crumb.path" :class="{ 'file-move-target': moveTarget === crumb.path }" @click="browse(crumb.path)">{{ crumb.name }}</button>
             </template>
           </nav>
-          <a class="icon-btn" :href="downloadUrl(directory || '.')" download aria-label="下载当前文件夹" title="下载当前文件夹"><Icon name="download" /></a>
-          <button type="button" class="icon-btn" aria-label="刷新文件列表" title="刷新文件列表" @click="load()"><Icon name="refresh" :class="{ refreshing: initialized && loading }" /></button>
+          <a class="icon-btn" :href="downloadUrl(directory || '.')" download :aria-label="t('downloadFolder')" :title="t('downloadFolder')"><Icon name="download" /></a>
+          <button type="button" class="icon-btn" :aria-label="t('refreshFiles')" :title="t('refreshFiles')" @click="load()"><Icon name="refresh" :class="{ refreshing: initialized && loading }" /></button>
           <FileFilters v-model:query="query" v-model:category="category" v-model:show-hidden="showHidden" v-model:grid="grid" />
         </div>
-        <div ref="fileList" class="file-list" :aria-busy="loading" tabindex="0" aria-label="文件列表" @keydown="keyboardContext($event)" @scroll="dismissMenu(true)">
+        <div ref="fileList" class="file-list" :aria-busy="loading" tabindex="0" :aria-label="t('fileList')" @keydown="keyboardContext($event)" @scroll="dismissMenu(true)">
           <table class="file-table" :class="{ 'file-grid': grid }">
             <thead>
               <tr>
-                <th class="file-check" scope="col"><input type="checkbox" aria-label="全选" :disabled="!sortedEntries.length" :checked="allSelected" :indeterminate.prop="selected.size > 0 && !allSelected" @change="selectAll(($event.target as HTMLInputElement).checked)" /></th>
+                <th class="file-check" scope="col"><input type="checkbox" :aria-label="t('selectAll')" :disabled="!sortedEntries.length" :checked="allSelected" :indeterminate.prop="selected.size > 0 && !allSelected" @change="selectAll(($event.target as HTMLInputElement).checked)" /></th>
                 <th v-for="column in columns" :key="column.key" scope="col" :class="{ 'file-size': column.key === 'size', 'file-date': column.key === 'modifiedAt' }" :aria-sort="sortKey === column.key ? sortDirection : undefined">
                   <button class="file-sort" type="button" @click="sortBy(column.key)">
-                    {{ column.label }} <span v-if="sortKey === column.key" aria-hidden="true">{{ sortDirection === 'ascending' ? '↑' : '↓' }}</span>
+                    {{ t(column.label) }} <span v-if="sortKey === column.key" aria-hidden="true">{{ sortDirection === 'ascending' ? '↑' : '↓' }}</span>
                   </button>
                 </th>
-                <th scope="col" class="file-actions-heading">操作</th>
+                <th scope="col" class="file-actions-heading">{{ t('actions') }}</th>
               </tr>
             </thead>
             <TransitionGroup tag="tbody" name="entry" appear :key="grid + ':' + directory" @before-leave="pinLeavingEntry">
@@ -267,7 +268,7 @@ function saved(message: string) {
                 :class="{ 'file-selected': selected.has(entry.name), 'file-cut': cutNames?.has(entry.name), 'file-move-target': entry.directory && moveTarget === filePath(directory, entry.name) }"
                 @contextmenu="showMenu($event, entry)" @keydown="keyboardContext($event, entry)" @dragstart="startMove($event, entry)" @dragend="endMove">
                 <td class="file-check">
-                  <input type="checkbox" :aria-label="'选择 ' + entry.name" :checked="selected.has(entry.name)" @click="clickCheckbox(entry, $event)" />
+                  <input type="checkbox" :aria-label="t('selectNamed', { name: entry.name })" :checked="selected.has(entry.name)" @click="clickCheckbox(entry, $event)" />
                 </td>
                 <td>
                   <button type="button" class="file-name" :title="entry.name" :aria-label="entry.name" :draggable="canAdd" @click="clickEntry(entry, $event)">
@@ -286,9 +287,9 @@ function saved(message: string) {
                 <td class="file-date" :draggable="canAdd"><time :datetime="entry.modifiedAt">{{ dateFormat.format(new Date(entry.modifiedAt)) }}</time></td>
                 <td>
                   <div class="file-row-actions">
-                    <a class="icon-btn" :href="downloadUrl(filePath(directory, entry.name))" draggable="false" download :aria-label="'下载 ' + entry.name" title="下载"><Icon name="download" /></a>
-                    <button type="button" class="icon-btn" :aria-label="'重命名 ' + entry.name" title="重命名" :disabled="busy" @click="openAction({ kind: 'rename', entry }, $event.currentTarget as HTMLButtonElement)"><Icon name="edit" /></button>
-                    <button type="button" class="icon-btn file-delete" :aria-label="'删除 ' + entry.name" title="删除" :disabled="busy" @click="openAction({ kind: 'delete', entries: [entry] }, $event.currentTarget as HTMLButtonElement)"><Icon name="trash" /></button>
+                    <a class="icon-btn" :href="downloadUrl(filePath(directory, entry.name))" draggable="false" download :aria-label="t('downloadNamed', { name: entry.name })" :title="t('download')"><Icon name="download" /></a>
+                    <button type="button" class="icon-btn" :aria-label="t('renameNamed', { name: entry.name })" :title="t('rename')" :disabled="busy" @click="openAction({ kind: 'rename', entry }, $event.currentTarget as HTMLButtonElement)"><Icon name="edit" /></button>
+                    <button type="button" class="icon-btn file-delete" :aria-label="t('deleteNamed', { name: entry.name })" :title="t('delete')" :disabled="busy" @click="openAction({ kind: 'delete', entries: [entry] }, $event.currentTarget as HTMLButtonElement)"><Icon name="trash" /></button>
                   </div>
                 </td>
               </tr>
@@ -296,73 +297,73 @@ function saved(message: string) {
           </table>
           <div v-if="listError" class="file-empty" role="status">
             <p>{{ listError }}</p>
-            <button type="button" class="secondary" @click="load()">重试</button>
+            <button type="button" class="secondary" @click="load()">{{ t('retry') }}</button>
           </div>
-          <div v-else-if="!initialized" class="file-empty initial-load" role="status" aria-label="正在读取文件">
+          <div v-else-if="!initialized" class="file-empty initial-load" role="status" :aria-label="t('loadingFiles')">
             <Icon name="refresh" class="refreshing" />
           </div>
           <div v-else-if="!entries.length" class="file-empty">
             <span class="file-empty-icon"><Icon name="folder" /></span>
-            <strong>这里还没有文件</strong>
-            <p>将文件或文件夹拖到这里上传</p>
+            <strong>{{ t('empty') }}</strong>
+            <p>{{ t('drag') }}</p>
           </div>
           <div v-else-if="!sortedEntries.length" class="file-empty" role="status">
             <span class="file-empty-icon"><Icon name="search" /></span>
-            <strong>没有匹配的项目</strong>
-            <button type="button" class="secondary" @click="resetFilters(); showHidden = true">显示全部项目</button>
+            <strong>{{ t('noItems') }}</strong>
+            <button type="button" class="secondary" @click="resetFilters(); showHidden = true">{{ t('showAll') }}</button>
           </div>
         </div>
         <footer class="file-footer">
           <div class="file-footer-status">
             <span class="file-status-text" :class="{ 'status-error': feedback?.error }" :role="feedback?.error ? 'alert' : 'status'" :title="status">{{ status }}</span>
             <template v-if="upload">
-              <progress aria-label="上传进度" :value="upload.percent ?? undefined" max="100"></progress>
+              <progress :aria-label="t('progress')" :value="upload.percent ?? undefined" max="100"></progress>
               <strong v-if="upload.percent != null">{{ upload.percent }}%</strong>
-              <button v-if="upload.percent !== 100" type="button" class="file-undo" @click="cancelUpload">取消上传</button>
+              <button v-if="upload.percent !== 100" type="button" class="file-undo" @click="cancelUpload">{{ t('cancelUpload') }}</button>
             </template>
             <button v-if="undo && !clipboard && !upload" type="button" class="file-undo" :disabled="busy" @click="undoTransfer">
               <Icon name="undo" />{{ undoLabel }}
             </button>
           </div>
-          <div v-if="clipboard || selected.size" class="file-footer-actions" role="group" aria-label="选中项目操作">
+          <div v-if="clipboard || selected.size" class="file-footer-actions" role="group" :aria-label="t('selection')">
             <template v-if="clipboard && !processing">
-              <button type="button" class="secondary" :disabled="busy" @click="cancelPending">取消</button>
+              <button type="button" class="secondary" :disabled="busy" @click="cancelPending">{{ t('cancel') }}</button>
               <button type="button" class="primary" :disabled="!canPaste(directory)" @click="paste()">
                 <Icon :name="clipboard.kind === 'move' ? 'move' : 'paste'" />{{ applyLabel }}
               </button>
             </template>
             <template v-else-if="selected.size && !clipboard">
-              <button type="button" class="secondary" :disabled="busy" @click="setPending('copy')"><Icon name="copy" />复制</button>
-              <button type="button" class="secondary" :disabled="busy" @click="setPending('move')"><Icon name="move" />移动</button>
-              <button type="button" class="secondary" :disabled="busy" @click="downloadSelection()"><Icon name="download" />下载</button>
-              <button type="button" class="secondary file-delete" :disabled="busy" @click="deleteSelection(undefined, $event.currentTarget as HTMLButtonElement)"><Icon name="trash" />删除</button>
-              <button type="button" class="icon-btn file-clear" aria-label="取消选择" title="取消选择" @click="clearSelection(); restoreListFocus()"><Icon name="close" /></button>
+              <button type="button" class="secondary" :disabled="busy" @click="setPending('copy')"><Icon name="copy" />{{ t('copy') }}</button>
+              <button type="button" class="secondary" :disabled="busy" @click="setPending('move')"><Icon name="move" />{{ t('move') }}</button>
+              <button type="button" class="secondary" :disabled="busy" @click="downloadSelection()"><Icon name="download" />{{ t('download') }}</button>
+              <button type="button" class="secondary file-delete" :disabled="busy" @click="deleteSelection(undefined, $event.currentTarget as HTMLButtonElement)"><Icon name="trash" />{{ t('delete') }}</button>
+              <button type="button" class="icon-btn file-clear" :aria-label="t('deselect')" :title="t('deselect')" @click="clearSelection(); restoreListFocus()"><Icon name="close" /></button>
             </template>
           </div>
         </footer>
         <Transition name="file-drop">
-          <div v-if="uploadingDrag" class="file-drop-target" aria-hidden="true"><Icon name="upload" /><strong>松开以上传到当前文件夹</strong></div>
+          <div v-if="uploadingDrag" class="file-drop-target" aria-hidden="true"><Icon name="upload" /><strong>{{ t('drop') }}</strong></div>
         </Transition>
       </div>
       <Transition name="menu">
-        <div v-if="contextMenu" ref="menuElement" role="menu" class="file-context-menu" :aria-label="contextMenu.entry ? '文件操作' : '文件夹操作'" @contextmenu.prevent @keydown="menuKeyboard">
+        <div v-if="contextMenu" ref="menuElement" role="menu" class="file-context-menu" :aria-label="contextMenu.entry ? t('fileActions') : t('folderActions')" @contextmenu.prevent @keydown="menuKeyboard">
           <template v-if="contextMenu.entry">
-            <button v-if="menuCount === 1" type="button" role="menuitem" @click="menuOpen(contextMenu.entry)"><Icon name="external" />打开</button>
-            <button type="button" role="menuitem" :disabled="busy" @click="downloadSelection(contextMenu.entry)"><Icon name="download" />下载{{ menuCountLabel }}</button>
-            <button type="button" role="menuitem" :disabled="busy" @click="setPending('copy', contextMenu.entry)"><Icon name="copy" />复制{{ menuCountLabel }}</button>
-            <button type="button" role="menuitem" :disabled="busy" @click="setPending('move', contextMenu.entry)"><Icon name="move" />移动{{ menuCountLabel }}</button>
+            <button v-if="menuCount === 1" type="button" role="menuitem" @click="menuOpen(contextMenu.entry)"><Icon name="external" />{{ t('open') }}</button>
+            <button type="button" role="menuitem" :disabled="busy" @click="downloadSelection(contextMenu.entry)"><Icon name="download" />{{ t('download') }}{{ menuCountLabel }}</button>
+            <button type="button" role="menuitem" :disabled="busy" @click="setPending('copy', contextMenu.entry)"><Icon name="copy" />{{ t('copy') }}{{ menuCountLabel }}</button>
+            <button type="button" role="menuitem" :disabled="busy" @click="setPending('move', contextMenu.entry)"><Icon name="move" />{{ t('move') }}{{ menuCountLabel }}</button>
             <button v-if="clipboard && contextMenu.entry.directory" type="button" role="menuitem" :disabled="!canPaste(filePath(directory, contextMenu.entry.name))" @click="paste(filePath(directory, contextMenu.entry.name))">
-              <Icon :name="clipboard.kind === 'move' ? 'move' : 'paste'" />{{ clipboard.kind === 'move' ? '移动到此文件夹' : '粘贴到此文件夹' }}
+              <Icon :name="clipboard.kind === 'move' ? 'move' : 'paste'" />{{ clipboard.kind === 'move' ? t('moveTo') : t('pasteTo') }}
             </button>
-            <button v-if="menuCount === 1" type="button" role="menuitem" :disabled="busy" @click="menuAction({ kind: 'rename', entry: contextMenu.entry })"><Icon name="edit" />重命名</button>
-            <button type="button" role="menuitem" class="file-delete" :disabled="busy" @click="deleteSelection(contextMenu.entry)"><Icon name="trash" />删除{{ menuCountLabel }}</button>
+            <button v-if="menuCount === 1" type="button" role="menuitem" :disabled="busy" @click="menuAction({ kind: 'rename', entry: contextMenu.entry })"><Icon name="edit" />{{ t('rename') }}</button>
+            <button type="button" role="menuitem" class="file-delete" :disabled="busy" @click="deleteSelection(contextMenu.entry)"><Icon name="trash" />{{ t('delete') }}{{ menuCountLabel }}</button>
           </template>
           <template v-else>
             <button v-if="clipboard" type="button" role="menuitem" :disabled="!canPaste(directory)" @click="paste()"><Icon :name="clipboard.kind === 'move' ? 'move' : 'paste'" />{{ applyLabel }}</button>
-            <button type="button" role="menuitem" :disabled="!canAdd" @click="dismissMenu(true); fileInput?.click()"><Icon name="upload" />上传文件</button>
-            <button type="button" role="menuitem" :disabled="!canAdd" @click="dismissMenu(true); pickDirectory()"><Icon name="folder" />上传目录</button>
-            <button type="button" role="menuitem" :disabled="!canAdd" @click="menuAction({ kind: 'mkdir' })"><Icon name="folderPlus" />新建目录</button>
-            <button type="button" role="menuitem" @click="dismissMenu(true); load()"><Icon name="refresh" />刷新</button>
+            <button type="button" role="menuitem" :disabled="!canAdd" @click="dismissMenu(true); fileInput?.click()"><Icon name="upload" />{{ t('uploadFiles') }}</button>
+            <button type="button" role="menuitem" :disabled="!canAdd" @click="dismissMenu(true); pickDirectory()"><Icon name="folder" />{{ t('uploadDir') }}</button>
+            <button type="button" role="menuitem" :disabled="!canAdd" @click="menuAction({ kind: 'mkdir' })"><Icon name="folderPlus" />{{ t('newDir') }}</button>
+            <button type="button" role="menuitem" @click="dismissMenu(true); load()"><Icon name="refresh" />{{ t('refresh') }}</button>
           </template>
         </div>
       </Transition>
