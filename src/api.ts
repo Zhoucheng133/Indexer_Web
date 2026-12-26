@@ -10,6 +10,7 @@ export const api = axios.create({
 
 // The API currently returns Chinese messages without stable error codes.
 const errorKeys = [
+  'orderChanged',
   'uploadInterrupted', 'uploadPath', 'uploadIncomplete', 'uploadDirectory', 'uploadForm',
   'expired', 'recursive', 'mismatch', 'encoding', 'sourceChanged',
   'iconSize', 'invalidImage', 'copyChanged', 'rateLimit', 'moveChanged',

@@ -243,5 +243,7 @@
   "chooseFiles": "请选择文件或文件夹",
   "chooseTransfer": "请选择要移动或复制的项目",
   "existing": "账户已存在，请登录",
-  "sameFolder": "项目已在目标文件夹中"
+  "sameFolder": "项目已在目标文件夹中",
+  "reorder": "拖拽或按左右方向键排序",
+  "orderChanged": "收藏列表已更改，请刷新后重试"
 }

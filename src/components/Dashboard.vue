@@ -3,6 +3,7 @@ import { locale, t } from '../i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { vAutoAnimate } from '@formkit/auto-animate/vue'
 import { api, errorMessage, iconUrl, type Site } from '../api'
+import { useSiteOrder } from '../siteOrder'
 import ArchiveArt from './ArchiveArt.vue'
 import MetricsPanel from './MetricsPanel.vue'
 import SiteDialog from './SiteDialog.vue'
@@ -22,6 +23,7 @@ const filtered = computed(() => {
   return sites.value.filter(site => (category.value === null || site.category === category.value)
     && [site.name, site.url, site.category].some(value => value.toLowerCase().includes(term)))
 })
+const { dragging, target, saving, orderError, start, over, drop, cancel, touchStart, touchMove, step } = useSiteOrder(sites, filtered)
 const date = computed(() => new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date()))
 async function load() {
   loading.value = true
@@ -34,7 +36,7 @@ function resetFilter() { query.value = ''; category.value = null }
 function saved(site: Site) {
   const index = sites.value.findIndex(item => item.id === site.id)
   if (index >= 0) sites.value.splice(index, 1, site)
-  else sites.value.unshift(site)
+  else sites.value.push(site)
   resetFilter()
   editor.value = null
 }
@@ -67,7 +69,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
     <LocalFiles />
     <section class="collection">
       <div class="collection-head"><h2><Icon name="stack" />{{ t('bookmarks') }} <span v-if="!loading && !error" class="count">{{ sites.length }}</span></h2>
-        <button class="primary" @click="editor = {mode: 'add'}"><Icon name="plus" />{{ t('addSite') }}</button></div>
+        <button class="primary" :disabled="saving" @click="editor = {mode: 'add'}"><Icon name="plus" />{{ t('addSite') }}</button></div>
       <div v-if="sites.length" class="filters" :aria-label="t('filter')">
         <button :class="{selected: category === null}" :aria-pressed="category === null" @click="category = null">{{ t('all') }}</button>
         <button v-for="item in categories" :key="item" :class="{selected: category === item}" :aria-pressed="category === item" @click="category = item">{{ item || t('uncategorized') }}</button>
@@ -79,15 +81,23 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
         <p>{{ sites.length ? t('tryAgain') : t('addFirst') }}</p>
         <button v-if="sites.length" class="secondary" @click="resetFilter">{{ t('clear') }}</button>
       </div>
+      <p v-if="orderError" class="error" role="alert">{{ orderError }}</p>
       <div v-auto-animate="{ duration: 210 }" class="site-grid">
-        <article v-for="site in filtered" :key="site.id" class="site-card">
-          <a class="site-link" :href="site.url" target="_blank" rel="noopener noreferrer">
-            <div class="site-top"><span class="site-mark" :class="'tone-' + site.id % 4"><img v-if="site.icon" :src="iconUrl(site)" alt="" /><template v-else>{{ [...site.name][0]?.toUpperCase() }}</template></span><Icon name="external" /></div>
+        <article v-for="site in filtered" :key="site.id" class="site-card" :data-site-id="site.id"
+          :draggable="filtered.length > 1 && !saving" :class="{ dragging: dragging === site.id, 'drop-target': target === site.id && dragging !== site.id }"
+          @dragstart="start($event, site.id)" @dragover="over($event, site.id)" @drop.prevent="drop(site.id)" @dragend="cancel"
+          @dragleave="!($event.currentTarget as HTMLElement).contains($event.relatedTarget as Node | null) && (target = undefined)">
+          <a draggable="false" class="site-link" :href="site.url" target="_blank" rel="noopener noreferrer">
+            <div class="site-top"><span class="site-mark" :class="'tone-' + site.id % 4"><img draggable="false" v-if="site.icon" :src="iconUrl(site)" alt="" /><template v-else>{{ [...site.name][0]?.toUpperCase() }}</template></span><Icon name="external" /></div>
             <h3 :title="site.name">{{ site.name }}</h3><span class="host" :title="site.url">{{ hostname(site.url) }}</span>
           </a>
           <div class="site-foot"><span class="category-label"><Icon name="folder" /><span :title="site.category">{{ site.category || t('uncategorized') }}</span></span>
-            <button class="icon-btn" :aria-label="t('editNamed', { name: site.name })" :title="t('editSite')" @click="editor = {mode: 'edit', site}"><Icon name="edit" /></button>
-            <button class="icon-btn" :aria-label="t('deleteNamed', { name: site.name })" :title="t('deleteSite')" @click="editor = {mode: 'delete', site}"><Icon name="trash" /></button>
+            <button v-if="filtered.length > 1" class="icon-btn site-grip" :title="t('reorder')" :aria-label="t('reorder') + ' ' + site.name"
+              :aria-disabled="saving" @keydown.left.prevent="step(site.id, -1)" @keydown.right.prevent="step(site.id, 1)"
+              @pointerdown="touchStart($event, site.id)" @pointermove="touchMove"
+              @pointerup="$event.pointerType !== 'mouse' && $event.isPrimary && drop(target)" @pointercancel="cancel"><Icon name="grip" /></button>
+            <button class="icon-btn" :aria-label="t('editNamed', { name: site.name })" :title="t('editSite')" :disabled="saving" @click="editor = {mode: 'edit', site}"><Icon name="edit" /></button>
+            <button class="icon-btn" :aria-label="t('deleteNamed', { name: site.name })" :title="t('deleteSite')" :disabled="saving" @click="editor = {mode: 'delete', site}"><Icon name="trash" /></button>
           </div>
         </article>
       </div>

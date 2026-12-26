@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const paths = {
+  grip: 'M9 5h.5M15 5h.5M9 12h.5M15 12h.5M9 19h.5M15 19h.5',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   list: 'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
   layers: 'm3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5',

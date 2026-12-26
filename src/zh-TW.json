@@ -243,5 +243,7 @@
   "chooseFiles": "請選擇檔案或資料夾",
   "chooseTransfer": "請選擇要移動或複製的項目",
   "existing": "帳號已存在，請登入",
-  "sameFolder": "項目已在目標資料夾中"
+  "sameFolder": "項目已在目標資料夾中",
+  "reorder": "拖曳或按左右方向鍵排序",
+  "orderChanged": "收藏清單已變更，請重新整理後再試"
 }

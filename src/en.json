@@ -243,5 +243,7 @@
   "chooseFiles": "Select files or folders",
   "chooseTransfer": "Select items to move or copy",
   "existing": "Account already exists. Please sign in.",
-  "sameFolder": "Items are already in the destination folder"
+  "sameFolder": "Items are already in the destination folder",
+  "reorder": "Drag to reorder or use the left and right arrow keys",
+  "orderChanged": "Bookmarks changed. Refresh and try again."
 }
