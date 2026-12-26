@@ -27,6 +27,8 @@
   "network": "Network",
   "emptyFile": "Empty file",
   "truncated": "Only the first 1 MiB is shown. Download to read the full file.",
+  "maximizeWindow": "Maximize",
+  "restoreWindow": "Restore",
   "closePreview": "Close preview",
   "previewFailed": "Could not load preview",
   "noPreview": "Preview unavailable",

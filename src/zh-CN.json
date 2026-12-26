@@ -27,6 +27,8 @@
   "network": "网络",
   "emptyFile": "空文件",
   "truncated": "仅显示前 1 MiB，下载后可查看全文。",
+  "maximizeWindow": "最大化",
+  "restoreWindow": "还原",
   "closePreview": "关闭预览",
   "previewFailed": "无法加载此文件的预览",
   "noPreview": "此文件无法预览",

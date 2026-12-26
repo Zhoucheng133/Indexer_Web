@@ -25,6 +25,8 @@ const paths = {
   stack: 'M4 8h16v13H4zM7 5h10m-7-3h4',
   edit: 'm14 5 5 5M4 20l5-1L21 7l-4-4L5 15z',
   trash: 'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7',
+  maximize: 'M5 5h14v14H5z',
+  restore: 'M4 8h12v12H4zM8 8V4h12v12h-4',
   close: 'm6 6 12 12M18 6 6 18',
   folder: 'M3 6h6l2 3h10v11H3z',
   folderPlus: 'M3 6h6l2 3h10v11H3zm9 6v5m-2.5-2.5h5',
