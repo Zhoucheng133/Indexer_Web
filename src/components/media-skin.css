@@ -17,9 +17,20 @@
   anchor-name: none;
 }
 
-/* The skin uses !important in its components layer for the center buttons. */
-@layer base {
-  .video-controls-center-button:focus-visible:not(:hover, :active) {
-    background-color: var(--media-primary) !important;
-  }
+/* Let the bar determine its own height, including when the timeline wraps. */
+.video-skin:not(:fullscreen) {
+  --media-controls-before-start: visible;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  cursor: auto;
+}
+.video-skin:not(:fullscreen) .video-controls-center {
+  grid-row: 1;
+}
+.video-skin:not(:fullscreen) .video-controls-content {
+  position: static;
+  grid-row: 2;
+}
+.video-skin:not(:fullscreen) .video-controls-backdrop {
+  display: none;
 }

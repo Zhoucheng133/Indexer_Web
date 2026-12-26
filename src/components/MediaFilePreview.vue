@@ -1,21 +1,41 @@
 <script setup lang="ts">
+import { nextTick, ref } from 'vue'
 import '@videojs/html/i18n'
 import '@videojs/html/i18n/locales/zh-CN/register'
 import '@videojs/html/audio/player'
 import '@videojs/html/audio/skin'
 import '@videojs/html/video/player'
-import '@videojs/html/video/skin'
-import focusStyles from './media-focus.css?inline'
+import '@videojs/html/video/neutral-skin'
+import skinStyles from './media-skin.css?inline'
 
 defineProps<{ url: string, type: 'audio' | 'video', name: string }>()
-defineEmits<{ error: [], ready: [] }>()
+const emit = defineEmits<{ error: [], ready: [] }>()
+const videoSkin = ref<HTMLElement>()
 
-// Skin controls live in shadow DOM and cannot inherit the app's focus rules.
-const vSkinFocus = {
+async function videoReady() {
+  emit('ready')
+  // Wait for the dialog to reveal the player, and respect focus moved during loading.
+  await nextTick()
+  const skin = videoSkin.value
+  if (skin && document.activeElement?.contains(skin)) {
+    skin.shadowRoot?.querySelector<HTMLElement>('media-container')?.focus({ preventScroll: true })
+  }
+}
+
+// Video.js renders the controls and their styles inside the skin's shadow root.
+const vSkin = {
   mounted(skin: HTMLElement) {
+    const root = skin.shadowRoot
+    if (!root) return
     const style = document.createElement('style')
-    style.textContent = focusStyles
-    skin.shadowRoot?.append(style)
+    style.textContent = skinStyles
+    root.append(style)
+
+    const controls = root.querySelector('.video-skin media-controls')
+    if (!controls) return
+    const syncVisibility = () => controls.setAttribute('visibility', root.fullscreenElement ? 'auto' : 'always')
+    syncVisibility()
+    root.addEventListener('fullscreenchange', syncVisibility)
   },
 }
 </script>
@@ -23,20 +43,21 @@ const vSkinFocus = {
 <template>
   <media-i18n lang="zh-CN">
     <audio-player v-if="type === 'audio'" :aria-label="name">
-      <audio-skin v-skin-focus>
+      <audio-skin v-skin>
         <audio :src="url" preload="metadata" @loadedmetadata="$emit('ready')" @error="$emit('error')" />
       </audio-skin>
     </audio-player>
     <video-player v-else :aria-label="name">
-      <video-skin v-skin-focus>
-        <video :src="url" playsinline preload="metadata" @loadedmetadata="$emit('ready')" @error="$emit('error')" />
-      </video-skin>
+      <video-neutral-skin ref="videoSkin" v-skin>
+        <video :src="url" playsinline preload="metadata" @loadedmetadata="videoReady" @error="$emit('error')" />
+        <media-hotkey keys="Enter" action="togglePaused" />
+      </video-neutral-skin>
     </video-player>
   </media-i18n>
 </template>
 
 <style scoped>
 media-i18n { display: block; width: 100%; min-height: 0 }
-media-i18n:has(video-player), video-player, video-skin, video { display: block; width: 100%; height: 100%; object-fit: contain }
+media-i18n:has(video-player), video-player, video-neutral-skin, video { display: block; width: 100%; height: 100%; object-fit: contain }
 audio-player { display: block; width: min(100%, 560px); margin: auto }
 </style>

@@ -22,13 +22,13 @@ onMounted(() => dialog.value?.showModal())
     <div class="dialog-head preview-head">
       <i class="fa-solid" :class="fileTypeIcon(entry.name)" aria-hidden="true"></i>
       <h2 id="file-preview-name" :title="entry.name">{{ entry.name }}</h2>
-      <button type="button" class="icon-btn" aria-label="关闭预览" autofocus @click="emit('close')"><Icon name="close" /></button>
+      <button type="button" class="icon-btn" aria-label="关闭预览" :autofocus="type !== 'video'" @click="emit('close')"><Icon name="close" /></button>
     </div>
     <div v-if="!type || failed" class="preview-unavailable" role="status">
       <strong>{{ failed ? '无法加载此文件的预览' : '此文件无法预览' }}</strong>
       <p>是否下载该文件？</p>
     </div>
-    <div v-else class="preview-content" :class="{ ready }" :aria-busy="!ready">
+    <div v-else class="preview-content" :class="{ ready }" :aria-busy="!ready" :tabindex="type === 'video' ? -1 : undefined" :autofocus="type === 'video'">
       <span v-if="!ready" class="preview-spinner" role="status" aria-label="正在加载预览"></span>
       <img v-if="type === 'image'" :src="url" :alt="entry.name" @load="ready = true" @error="failed = true" />
       <PdfPreview v-else-if="type === 'pdf'" :url="url" @loading="ready = false" @ready="ready = true" @error="failed = true" />
