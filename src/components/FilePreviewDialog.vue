@@ -43,7 +43,7 @@ onMounted(() => dialog.value?.showModal())
 </script>
 
 <template>
-  <dialog ref="dialog" class="site-dialog file-preview" :class="{ fullscreen, compact: !type || failed || type === 'audio', 'media-preview': type === 'video' || type === 'image' }" aria-labelledby="file-preview-name" @cancel.self.prevent="emit('close')">
+  <dialog ref="dialog" class="site-dialog file-preview" :class="{ fullscreen, compact: !type || failed, 'media-preview': type === 'video' || type === 'image' }" aria-labelledby="file-preview-name" @cancel.self.prevent="emit('close')">
     <div class="dialog-head preview-head">
       <i class="fa-solid" :class="fileTypeIcon(entry.name)" aria-hidden="true"></i>
       <h2 id="file-preview-name" :title="entry.name">{{ entry.name }}</h2>
@@ -110,8 +110,6 @@ onMounted(() => dialog.value?.showModal())
   background: var(--bg);
 }
 .media-preview .preview-content { padding: 0; overflow: hidden }
-/* Keep the seek time above the audio bar inside the scrollable preview. */
-.compact:not(.fullscreen) .preview-content { padding-top: 3rem }
 .preview-content:not(.ready) > :not(.preview-spinner) { visibility: hidden }
 .preview-content.ready > * { animation: preview-in .3s ease }
 .preview-spinner { position: absolute; inset: 0; margin: auto; width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--on-tint); animation: preview-turn .8s linear infinite }
