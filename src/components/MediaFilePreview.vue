@@ -12,13 +12,13 @@ import skinStyles from './media-skin.css?inline'
 
 defineProps<{ url: string, type: 'audio' | 'video', name: string }>()
 const emit = defineEmits<{ error: [], ready: [] }>()
-const videoSkin = ref<HTMLElement>()
+const mediaSkin = ref<HTMLElement>()
 
-async function videoReady() {
+async function mediaReady() {
   emit('ready')
   // Wait for the dialog to reveal the player, and respect focus moved during loading.
   await nextTick()
-  const skin = videoSkin.value
+  const skin = mediaSkin.value
   if (skin && document.activeElement?.contains(skin)) {
     skin.shadowRoot?.querySelector<HTMLElement>('media-container')?.focus({ preventScroll: true })
   }
@@ -45,13 +45,14 @@ const vSkin = {
 <template>
   <media-i18n :lang="locale">
     <audio-player v-if="type === 'audio'" :aria-label="name">
-      <audio-skin v-skin>
-        <audio :src="url" preload="metadata" @loadedmetadata="$emit('ready')" @error="$emit('error')" />
+      <audio-skin ref="mediaSkin" v-skin>
+        <audio :src="url" preload="metadata" @loadedmetadata="mediaReady" @error="$emit('error')" />
+        <media-hotkey keys="Enter" action="togglePaused" />
       </audio-skin>
     </audio-player>
     <video-player v-else :aria-label="name">
-      <video-neutral-skin ref="videoSkin" v-skin>
-        <video :src="url" playsinline preload="metadata" @loadedmetadata="videoReady" @error="$emit('error')" />
+      <video-neutral-skin ref="mediaSkin" v-skin>
+        <video :src="url" playsinline preload="metadata" @loadedmetadata="mediaReady" @error="$emit('error')" />
         <media-hotkey keys="Enter" action="togglePaused" />
       </video-neutral-skin>
     </video-player>

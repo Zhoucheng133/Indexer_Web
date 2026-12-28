@@ -15,6 +15,7 @@ const sizeLabel = computed(() => t(fullscreen.value ? 'restoreWindow' : 'maximiz
 const ready = ref(false)
 const failed = ref(false)
 const type = previewType(props.entry.name)
+const isMedia = type === 'audio' || type === 'video'
 const url = previewUrl(props.path)
 
 let resizeAnimation: Animation | undefined
@@ -49,13 +50,13 @@ onMounted(() => dialog.value?.showModal())
       <button type="button" class="icon-btn" :aria-label="sizeLabel" :title="sizeLabel" @click="toggleSize">
         <Icon :name="fullscreen ? 'restore' : 'maximize'" />
       </button>
-      <button type="button" class="icon-btn" :aria-label="t('closePreview')" :autofocus="type !== 'video'" @click="emit('close')"><Icon name="close" /></button>
+      <button type="button" class="icon-btn" :aria-label="t('closePreview')" :autofocus="!isMedia" @click="emit('close')"><Icon name="close" /></button>
     </div>
     <div v-if="!type || failed" class="preview-unavailable" role="status">
       <strong>{{ failed ? t('previewFailed') : t('noPreview') }}</strong>
       <p>{{ t('askDownload') }}</p>
     </div>
-    <div v-else class="preview-content" :class="{ ready }" :aria-busy="!ready" :tabindex="type === 'video' ? -1 : undefined" :autofocus="type === 'video'">
+    <div v-else class="preview-content" :class="{ ready }" :aria-busy="!ready" :tabindex="isMedia ? -1 : undefined" :autofocus="isMedia">
       <span v-if="!ready" class="preview-spinner" role="status" :aria-label="t('loadingPreview')"></span>
       <img v-if="type === 'image'" :src="url" :alt="entry.name" @load="ready = true" @error="failed = true" />
       <PdfPreview v-else-if="type === 'pdf'" :url="url" @loading="ready = false" @ready="ready = true" @error="failed = true" />
@@ -84,7 +85,7 @@ onMounted(() => dialog.value?.showModal())
 }
 .site-dialog.file-preview.compact:not(.fullscreen) {
   width: min(600px, calc(100% - 24px));
-  height: auto;
+  height: fit-content;
   max-height: calc(100dvh - 32px);
 }
 .site-dialog.file-preview.fullscreen {
@@ -95,7 +96,6 @@ onMounted(() => dialog.value?.showModal())
 }
 .site-dialog.file-preview[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) }
 .preview-head, .preview-foot { padding: 8px clamp(12px, 2vw, 24px) }
-.preview-head .icon-btn:focus-visible { outline: 2px solid var(--on-tint) }
 .preview-head i { color: var(--on-tint); font-size: 19px }
 .preview-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px }
 .preview-content {
@@ -110,6 +110,8 @@ onMounted(() => dialog.value?.showModal())
   background: var(--bg);
 }
 .media-preview .preview-content { padding: 0; overflow: hidden }
+/* Keep the seek time above the audio bar inside the scrollable preview. */
+.compact:not(.fullscreen) .preview-content { padding-top: 3rem }
 .preview-content:not(.ready) > :not(.preview-spinner) { visibility: hidden }
 .preview-content.ready > * { animation: preview-in .3s ease }
 .preview-spinner { position: absolute; inset: 0; margin: auto; width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--on-tint); animation: preview-turn .8s linear infinite }

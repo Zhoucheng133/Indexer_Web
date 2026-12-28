@@ -269,5 +269,5 @@ video-neutral-skin {
 .site-grip { cursor: grab; touch-action: none }
 .site-grip:active { cursor: grabbing }
 .site-grip .icon { stroke-width: 3 }
-.site-grip:focus-visible, .site-card.drop-target { outline: 2px solid var(--on-tint); outline-offset: 2px }
+.site-card.drop-target { outline: 2px solid var(--on-tint); outline-offset: 2px }
 .site-card.dragging { opacity: .5 }
