@@ -33,6 +33,15 @@ const vSkin = {
     style.textContent = skinStyles
     root.append(style)
 
+    // Pointer seeking focuses the thumb, whose arrow keys step by one second.
+    // Leave keyboard navigation alone so Tab can still select it for fine seeking.
+    const player = root.querySelector<HTMLElement>('media-container')
+    player?.addEventListener('pointerup', event => {
+      if (event.button === 0 && event.target instanceof Element && event.target.closest('media-time-slider, media-time')) {
+        player.focus({ preventScroll: true })
+      }
+    }, { capture: true }) // Video.js stops pointerup propagation on the slider.
+
     const controls = root.querySelector('.video-skin media-controls')
     if (!controls) return
     const syncVisibility = () => controls.setAttribute('visibility', root.fullscreenElement ? 'auto' : 'always')
