@@ -29,7 +29,10 @@ export function useBoxSelection(list: Ref<HTMLElement | undefined>, entries: Ref
 
     event.preventDefault()
     el.focus({ preventScroll: true })
-    el.setPointerCapture(event.pointerId)
+    // Keep clicks on the row until a drag transfers capture to the list.
+    const row = grid.value ? null : event.target.closest('tbody tr')
+    const origin = row ?? el
+    origin.setPointerCapture(event.pointerId)
     const controller = new AbortController()
     const options = { signal: controller.signal }
     const initial = new Set(selected.value)
@@ -70,6 +73,7 @@ export function useBoxSelection(list: Ref<HTMLElement | undefined>, entries: Ref
     const move = (e: PointerEvent) => {
       if (e.pointerId !== event.pointerId) return
       if (!box.value && !frame && Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) < 4) return
+      if (e.type === 'pointermove' && !el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId)
       x = e.clientX - bounds.left
       y = e.clientY - bounds.top
       if (!frame) frame = requestAnimationFrame(draw)
@@ -78,6 +82,7 @@ export function useBoxSelection(list: Ref<HTMLElement | undefined>, entries: Ref
     stop = () => {
       controller.abort()
       cancelAnimationFrame(frame)
+      if (row?.hasPointerCapture(event.pointerId)) row.releasePointerCapture(event.pointerId)
       if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId)
       box.value = undefined
       stop = undefined
@@ -87,11 +92,11 @@ export function useBoxSelection(list: Ref<HTMLElement | undefined>, entries: Ref
       if (e.pointerId !== event.pointerId) return
       move(e)
       if (box.value || frame) update()
-      else if (mode === 'replace') replaceSelection(new Set())
+      else if (!row && mode === 'replace') replaceSelection(new Set())
       stop?.()
     }, options)
     el.addEventListener('lostpointercapture', e => {
-      if (e.pointerId === event.pointerId) stop?.()
+      if (e.pointerId === event.pointerId && !el.hasPointerCapture(e.pointerId)) stop?.()
     }, options)
     el.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return

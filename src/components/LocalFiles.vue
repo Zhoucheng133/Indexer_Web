@@ -158,11 +158,13 @@ function openEntry(entry: LocalEntry, source?: HTMLButtonElement) {
 }
 
 function clickEntry(entry: LocalEntry, event: MouseEvent) {
+  if (!(event.target instanceof Element) || event.target.closest('input, a, button:not(.file-name)')) return
+  if (grid.value && !event.target.closest('.file-name')) return
   if (event.shiftKey || event.ctrlKey || event.metaKey) {
     selectEntry(entry, event.shiftKey || !selected.value.has(entry.name), event.shiftKey)
     return
   }
-  openEntry(entry, event.currentTarget as HTMLButtonElement)
+  openEntry(entry, (event.currentTarget as HTMLElement).querySelector<HTMLButtonElement>('.file-name') ?? undefined)
 }
 
 function deleteSelection(entry?: LocalEntry, trigger?: HTMLButtonElement) {
@@ -268,12 +270,12 @@ function saved(message: string) {
             <TransitionGroup tag="tbody" name="entry" appear :key="grid + ':' + directory" @before-leave="pinLeavingEntry">
               <tr v-for="entry in sortedEntries" :key="entry.name" :data-name="entry.name" :data-move-target="entry.directory ? filePath(directory, entry.name) : undefined"
                 :class="{ 'file-selected': selected.has(entry.name), 'file-cut': cutNames?.has(entry.name), 'file-move-target': entry.directory && moveTarget === filePath(directory, entry.name) }"
-                @contextmenu="showMenu($event, entry)" @keydown="keyboardContext($event, entry)" @dragstart="startMove($event, entry)" @dragend="endMove">
+                @click="clickEntry(entry, $event)" @contextmenu="showMenu($event, entry)" @keydown="keyboardContext($event, entry)" @dragstart="startMove($event, entry)" @dragend="endMove">
                 <td class="file-check">
                   <input type="checkbox" :aria-label="t('selectNamed', { name: entry.name })" :checked="selected.has(entry.name)" @click="clickCheckbox(entry, $event)" />
                 </td>
                 <td>
-                  <button type="button" class="file-name" :title="entry.name" :aria-label="entry.name" :draggable="canAdd" @click="clickEntry(entry, $event)">
+                  <button type="button" class="file-name" :title="entry.name" :aria-label="entry.name" :draggable="canAdd">
                     <span v-if="grid" class="grid-art">
                       <FileThumbnail v-if="!entry.directory && entry.size && previewType(entry.name)"
                         :key="entry.modifiedAt + ':' + entry.size" :path="filePath(directory, entry.name)">
@@ -412,7 +414,7 @@ function saved(message: string) {
 .file-sort { display: inline-flex; align-items: center; gap: 6px; text-align: left }
 .file-sort .icon { width: 13px; height: 13px }
 .file-sort:hover, th[aria-sort] .file-sort { color: var(--on-tint) }
-.file-table:not(.file-grid) tbody tr { position: relative }
+.file-table:not(.file-grid) tbody tr { position: relative; cursor: pointer }
 /* Anchor to the row, but generate inside a cell to avoid an anonymous table column. */
 .file-table:not(.file-grid) tbody tr:not(:last-child) > .file-check::after {
   content: "";
