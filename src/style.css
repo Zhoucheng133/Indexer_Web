@@ -20,7 +20,8 @@ button:disabled { opacity: .6; cursor: wait }
 button, a, input { -webkit-tap-highlight-color: transparent }
 :focus { outline: none }
 input:where(:not([type="checkbox"], [type="file"])):focus-visible { outline: 3px solid #ec8a55; outline-offset: 3px }
-.icon { display: inline-block; flex: none; width: 20px; height: 20px }
+.icon.fa-solid { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; container-type: inline-size }
+.icon.fa-solid::before { font-size: 80cqw }
 .topbar { background: var(--panel); border-bottom: 1px solid var(--line) }
 .topbar-inner { height: 76px; max-width: 1232px; padding: 0 48px; margin: auto; display: flex; justify-content: space-between; align-items: center }
 .brand, .header-actions, .primary, .secondary, .danger, .icon-btn, .section-title h2, .collection-head h2, .auth-note, .category-label, .site-top, .site-foot, .search { display: flex; align-items: center }
@@ -266,8 +267,6 @@ video-neutral-skin {
   .header-actions .dropdown-trigger { gap: 4px; padding-inline: 6px }
 }
 
-.site-grip { cursor: grab; touch-action: none }
-.site-grip:active { cursor: grabbing }
-.site-grip .icon { stroke-width: 3 }
+.site-grip { touch-action: none }
 .site-card.drop-target { outline: 2px solid var(--on-tint); outline-offset: 2px }
 .site-card.dragging { opacity: .5 }

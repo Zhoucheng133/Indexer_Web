@@ -96,7 +96,7 @@ onMounted(() => dialog.value?.showModal())
 }
 .site-dialog.file-preview[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) }
 .preview-head, .preview-foot { padding: 8px clamp(12px, 2vw, 24px) }
-.preview-head i { color: var(--on-tint); font-size: 19px }
+.preview-head > i { color: var(--on-tint); font-size: 19px }
 .preview-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px }
 .preview-content {
   position: relative;
@@ -124,7 +124,7 @@ onMounted(() => dialog.value?.showModal())
 .preview-foot .icon { width: 16px; height: 16px }
 @media (max-width: 480px) {
   .preview-head { gap: 5px; padding-inline: 8px }
-  .preview-head i { display: none }
+  .preview-head > i { display: none }
 }
 @media (max-height: 500px) {
   .preview-head, .preview-foot { padding-block: 3px }

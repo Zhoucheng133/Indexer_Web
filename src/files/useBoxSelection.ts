@@ -22,7 +22,8 @@ export function useBoxSelection(list: Ref<HTMLElement | undefined>, entries: Ref
   function startBox(event: PointerEvent) {
     const el = list.value
     if (!el || stop || !entries.value.length || !event.isPrimary || event.pointerType === 'touch' || event.button !== 0) return
-    if (!(event.target instanceof Element) || event.target.closest('thead, button, input, a, [draggable="true"]')) return
+    if (!(event.target instanceof Element) || event.target.closest('thead, button, input, a')) return
+    const mode = event.ctrlKey || event.metaKey ? 'toggle' : event.shiftKey ? 'add' : 'replace'
     const bounds = el.getBoundingClientRect()
     if (event.clientX >= bounds.left + el.clientWidth || event.clientY >= bounds.top + el.clientHeight) return
 
@@ -32,7 +33,6 @@ export function useBoxSelection(list: Ref<HTMLElement | undefined>, entries: Ref
     const controller = new AbortController()
     const options = { signal: controller.signal }
     const initial = new Set(selected.value)
-    const mode = event.ctrlKey || event.metaKey ? 'toggle' : event.shiftKey ? 'add' : 'replace'
     const startX = event.clientX - bounds.left
     const startY = event.clientY - bounds.top + el.scrollTop
     const header = el.querySelector('thead')?.offsetHeight ?? 0
@@ -40,13 +40,15 @@ export function useBoxSelection(list: Ref<HTMLElement | undefined>, entries: Ref
     let y = event.clientY - bounds.top
     let frame = 0
     // Cache content coordinates once, so scrolling doesn't require measuring every row again.
-    const items = Array.from(el.querySelectorAll<HTMLElement>('tbody tr[data-name]:not(.entry-leave-active)'), row => {
+    const measure = () => Array.from(el.querySelectorAll<HTMLElement>('tbody tr[data-name]:not(.entry-leave-active)'), row => {
       const rect = row.getBoundingClientRect()
       const top = rect.top - bounds.top + el.scrollTop
       return { name: row.dataset.name!, top, bottom: top + rect.height, left: rect.left - bounds.left, right: rect.right - bounds.left }
     })
 
+    let items: ReturnType<typeof measure> | undefined
     const update = () => {
+      items ??= measure()
       const endX = Math.max(0, Math.min(x, el.clientWidth))
       const endY = el.scrollTop + Math.max(header, Math.min(y, el.clientHeight))
       const left = Math.min(startX, endX), right = Math.max(startX, endX)
@@ -65,7 +67,7 @@ export function useBoxSelection(list: Ref<HTMLElement | undefined>, entries: Ref
       if (before !== el.scrollTop) frame = requestAnimationFrame(draw)
     }
 
-    function move(e: PointerEvent) {
+    const move = (e: PointerEvent) => {
       if (e.pointerId !== event.pointerId) return
       if (!box.value && !frame && Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) < 4) return
       x = e.clientX - bounds.left

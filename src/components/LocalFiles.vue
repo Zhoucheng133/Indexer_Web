@@ -259,7 +259,7 @@ function saved(message: string) {
                 <th class="file-check" scope="col"><input type="checkbox" :aria-label="t('selectAll')" :disabled="!sortedEntries.length" :checked="allSelected" :indeterminate.prop="selected.size > 0 && !allSelected" @change="selectAll(($event.target as HTMLInputElement).checked)" /></th>
                 <th v-for="column in columns" :key="column.key" scope="col" :class="{ 'file-size': column.key === 'size', 'file-date': column.key === 'modifiedAt' }" :aria-sort="sortKey === column.key ? sortDirection : undefined">
                   <button class="file-sort" type="button" @click="sortBy(column.key)">
-                    {{ t(column.label) }} <span v-if="sortKey === column.key" aria-hidden="true">{{ sortDirection === 'ascending' ? '↑' : '↓' }}</span>
+                    {{ t(column.label) }} <Icon v-if="sortKey === column.key" :name="sortDirection === 'ascending' ? 'up' : 'arrowDown'" />
                   </button>
                 </th>
                 <th scope="col" class="file-actions-heading">{{ t('actions') }}</th>
@@ -285,8 +285,8 @@ function saved(message: string) {
                     <span class="entry-label">{{ entry.name }}</span>
                   </button>
                 </td>
-                <td class="file-size" :draggable="canAdd">{{ entry.directory ? '—' : fileSize(entry.size) }}</td>
-                <td class="file-date" :draggable="canAdd"><time :datetime="entry.modifiedAt">{{ dateFormat.format(new Date(entry.modifiedAt)) }}</time></td>
+                <td class="file-size">{{ entry.directory ? '—' : fileSize(entry.size) }}</td>
+                <td class="file-date"><time :datetime="entry.modifiedAt">{{ dateFormat.format(new Date(entry.modifiedAt)) }}</time></td>
                 <td>
                   <div class="file-row-actions">
                     <a class="icon-btn" :href="downloadUrl(filePath(directory, entry.name))" draggable="false" download :aria-label="t('downloadNamed', { name: entry.name })" :title="t('download')"><Icon name="download" /></a>
@@ -410,6 +410,7 @@ function saved(message: string) {
 .file-table .file-check { width: 40px; padding-inline: 0; text-align: center }
 .file-check input { width: 16px; height: 16px; padding: 0; vertical-align: middle; accent-color: var(--accent); cursor: pointer }
 .file-sort { display: inline-flex; align-items: center; gap: 6px; text-align: left }
+.file-sort .icon { width: 13px; height: 13px }
 .file-sort:hover, th[aria-sort] .file-sort { color: var(--on-tint) }
 .file-table:not(.file-grid) tbody tr { position: relative }
 /* Anchor to the row, but generate inside a cell to avoid an anonymous table column. */
@@ -431,8 +432,6 @@ function saved(message: string) {
 .file-name { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; text-align: left }
 .file-table:not(.file-grid) .file-name { width: fit-content; max-width: 100% }
 .file-name:hover { color: var(--on-tint) }
-.file-table td[draggable="true"] { cursor: grab }
-.file-table [draggable="true"]:active { cursor: grabbing }
 .file-type { display: grid; flex: none; place-items: center; width: 29px; height: 29px; border-radius: 7px; font-size: 15px; color: var(--file-icon-color, var(--on-tint)); background: color-mix(in srgb, currentColor 12%, var(--panel)) }
 .file-type:is(.fa-file-image, .fa-file-code) { --file-icon-color: light-dark(#545ba3, #aeb5ff) }
 .file-type:is(.fa-file-audio, .fa-file-video) { --file-icon-color: light-dark(#8753a2, #dab1eb) }
