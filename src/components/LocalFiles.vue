@@ -420,8 +420,7 @@ function saved(message: string) {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: 1px;
-  background: var(--line);
+  border-bottom: 1px solid var(--line);
   pointer-events: none;
   transition: opacity .15s ease;
 }

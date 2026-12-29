@@ -95,8 +95,8 @@ onMounted(() => dialog.value?.showModal())
             <div class="history-chart">
               <div class="history-scale" aria-hidden="true"><span>{{ formatMetric(axisKey, ceiling) }}</span><span>{{ formatMetric(axisKey, ceiling / 2) }}</span><span>0</span></div>
               <div class="history-plot" @pointerenter="inspect" @pointermove="inspect" @pointerleave="pointerFraction = null" @pointercancel="pointerFraction = null">
+                <div v-for="y in [2, 50, 98]" :key="y" class="chart-grid" :style="{ top: y + '%' }" aria-hidden="true"></div>
                 <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" :aria-label="t('trend', { metric: t(selected.label) })">
-                  <path class="chart-grid" d="M0 2H600 M0 50H600 M0 98H600" />
                   <path v-for="line in lines" :key="line.key" class="chart-line" :class="'series-' + line.key" :d="line.path" />
                 </svg>
                 <span v-if="lines.every(line => !line.path)" class="no-reading">{{ t('noReadings') }}</span>

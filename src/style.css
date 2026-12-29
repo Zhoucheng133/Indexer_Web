@@ -160,9 +160,9 @@ kbd { border: 1px solid #dcdfd4; color: #79837b; padding: 0 6px; border-radius: 
 .history-scale, .history-times { display: flex; justify-content: space-between; font: 11px ui-monospace, monospace }
 .history-scale { flex-direction: column; align-items: flex-end }
 .history-plot { position: relative; cursor: crosshair }
-.history-plot svg { display: block; width: 100%; height: 130px; overflow: visible }
+.history-plot svg { position: relative; display: block; width: 100%; height: 130px; overflow: visible }
 .history-plot path { fill: none; vector-effect: non-scaling-stroke }
-.chart-grid { stroke: var(--line); stroke-dasharray: 3 4 }
+.chart-grid { position: absolute; inset-inline: 0; border-top: 1px dashed var(--line); pointer-events: none }
 .chart-line { stroke: var(--series-color); stroke-width: 2.25px; stroke-linecap: round; stroke-linejoin: round }
 .chart-inspection { position: absolute; inset: 0; pointer-events: none }
 .chart-guide { position: absolute; inset-block: 0; left: var(--cursor); border-left: 1px dashed var(--muted) }
