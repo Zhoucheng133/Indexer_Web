@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { downloadUrl, filePath, fileSize, fileTypeIcon, previewType, type Feedback, type FileAction, type LocalEntry, type TransferKind } from '../localFiles'
 import { columns, useFileBrowser } from '../files/useFileBrowser'
 import { useFileMenu } from '../files/useFileMenu'
+import { useBoxSelection } from '../files/useBoxSelection'
 import { useFileDrag } from '../files/useFileDrag'
 import { useUploads } from '../files/useUploads'
 import { useTransfers } from '../files/useTransfers'
@@ -27,7 +28,8 @@ const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateSt
 
 const { directory, breadcrumbs, parent, entries, sortedEntries, loading, initialized, cancelLoad, listError, query, category,
   showHidden, grid, resetFilters, sortKey, sortDirection, sortBy, load, selected, allSelected,
-  clearSelection, selectAll, selectEntry, clickCheckbox, selectionFor } = useFileBrowser()
+  clearSelection, replaceSelection, selectAll, selectEntry, clickCheckbox, selectionFor } = useFileBrowser()
+const { box, startBox } = useBoxSelection(fileList, sortedEntries, grid, selected, replaceSelection)
 const { contextMenu, showMenu, keyboardContext, dismissMenu, outsideMenu, menuKeyboard, takeTrigger }
   = useFileMenu(fileList, closeButton)
 const { upload, fileInput, startUpload, picked, pickDirectory, cancelUpload }
@@ -250,7 +252,7 @@ function saved(message: string) {
           <button type="button" class="icon-btn" :aria-label="t('refreshFiles')" :title="t('refreshFiles')" @click="load()"><Icon name="refresh" :class="{ refreshing: initialized && loading }" /></button>
           <FileFilters v-model:query="query" v-model:category="category" v-model:show-hidden="showHidden" v-model:grid="grid" />
         </div>
-        <div ref="fileList" class="file-list" :aria-busy="loading" tabindex="0" :aria-label="t('fileList')" @keydown="keyboardContext($event)" @scroll="dismissMenu(true)">
+        <div ref="fileList" class="file-list" @pointerdown="startBox" :aria-busy="loading" tabindex="0" :aria-label="t('fileList')" @keydown="keyboardContext($event)" @scroll="dismissMenu(true)">
           <table class="file-table" :class="{ 'file-grid': grid }">
             <thead>
               <tr>
@@ -264,7 +266,7 @@ function saved(message: string) {
               </tr>
             </thead>
             <TransitionGroup tag="tbody" name="entry" appear :key="grid + ':' + directory" @before-leave="pinLeavingEntry">
-              <tr v-for="entry in sortedEntries" :key="entry.name" :data-move-target="entry.directory ? filePath(directory, entry.name) : undefined"
+              <tr v-for="entry in sortedEntries" :key="entry.name" :data-name="entry.name" :data-move-target="entry.directory ? filePath(directory, entry.name) : undefined"
                 :class="{ 'file-selected': selected.has(entry.name), 'file-cut': cutNames?.has(entry.name), 'file-move-target': entry.directory && moveTarget === filePath(directory, entry.name) }"
                 @contextmenu="showMenu($event, entry)" @keydown="keyboardContext($event, entry)" @dragstart="startMove($event, entry)" @dragend="endMove">
                 <td class="file-check">
@@ -295,6 +297,7 @@ function saved(message: string) {
               </tr>
             </TransitionGroup>
           </table>
+          <div v-if="box" class="selection-box" :style="box" aria-hidden="true"></div>
           <div v-if="listError" class="file-empty" role="status">
             <p>{{ listError }}</p>
             <button type="button" class="secondary" @click="load()">{{ t('retry') }}</button>
@@ -389,7 +392,8 @@ function saved(message: string) {
 .file-toolbar button { gap: 6px; padding: 8px 12px; font-size: 13px }
 .file-toolbar .icon { width: 16px; height: 16px }
 .file-browser { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel) }
-.file-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain }
+.selection-box { position: absolute; pointer-events: none; border: 1px solid var(--on-tint); background: color-mix(in srgb, var(--on-tint) 15%, transparent); border-radius: 3px }
+.file-list { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain }
 .file-location { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line) }
 .file-up:disabled { opacity: .35; cursor: default }
 .file-breadcrumbs { display: flex; flex: 1; align-items: center; min-width: 0; max-height: 62px; overflow: auto; gap: 4px; flex-wrap: wrap; font-size: 13px }
@@ -425,6 +429,7 @@ function saved(message: string) {
 .file-table tbody tr.file-cut .file-name { opacity: .55 }
 .file-browser .file-move-target { outline: 1px dashed var(--on-tint); outline-offset: -1px }
 .file-name { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; text-align: left }
+.file-table:not(.file-grid) .file-name { width: fit-content; max-width: 100% }
 .file-name:hover { color: var(--on-tint) }
 .file-table td[draggable="true"] { cursor: grab }
 .file-table [draggable="true"]:active { cursor: grabbing }

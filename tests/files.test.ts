@@ -3,6 +3,7 @@ import { computed, effectScope, ref } from 'vue'
 import { fileCategory, insideSelection, previewType, type LocalEntry } from '../src/localFiles'
 import { api } from '../src/api'
 import { useFileBrowser, visibleEntries } from '../src/files/useFileBrowser'
+import { boxedNames } from '../src/files/useBoxSelection'
 import { useSelection } from '../src/files/useSelection'
 
 function item(name: string, size = 1, directory = false): LocalEntry {
@@ -42,6 +43,21 @@ test('select all and shift ranges use visible order and refresh removes missing 
   selection.reconcile()
   expect(selection.selectionFor().names).toEqual(['img2.png'])
   expect(selection.allSelected.value).toBe(true)
+})
+
+test('box selection intersects rows and grid cells and recomputes from the original selection', () => {
+  const cells = [
+    { name: 'a', left: 0, right: 40, top: 0, bottom: 40 },
+    { name: 'b', left: 50, right: 90, top: 0, bottom: 40 },
+    { name: 'c', left: 0, right: 40, top: 50, bottom: 90 },
+  ]
+  const initial = new Set(['a', 'c'])
+  const area = { left: 20, right: 60, top: 20, bottom: 50 }
+  expect([...boxedNames(cells, area, initial, 'replace')]).toEqual(['a', 'b'])
+  expect([...boxedNames(cells, area, initial, 'add')]).toEqual(['a', 'c', 'b'])
+  expect([...boxedNames(cells, area, initial, 'toggle')]).toEqual(['c', 'b'])
+  expect([...boxedNames(cells, { ...area, right: 20 }, initial, 'toggle')]).toEqual(['c'])
+  expect([...initial]).toEqual(['a', 'c'])
 })
 
 test('move and paste exclude descendants without rejecting similar names', () => {

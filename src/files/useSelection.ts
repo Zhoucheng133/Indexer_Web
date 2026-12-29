@@ -6,14 +6,17 @@ export function useSelection(directory: Ref<string>, entries: ComputedRef<LocalE
   const selectionAnchor = ref<string>()
   const allSelected = computed(() => entries.value.length > 0 && selected.value.size === entries.value.length)
 
-  function clearSelection() {
-    selected.value.clear()
+  function replaceSelection(names: Set<string>) {
+    selected.value = names
     selectionAnchor.value = undefined
   }
 
+  function clearSelection() {
+    replaceSelection(new Set())
+  }
+
   function selectAll(checked: boolean) {
-    selected.value = new Set(checked ? entries.value.map(entry => entry.name) : [])
-    selectionAnchor.value = undefined
+    replaceSelection(new Set(checked ? entries.value.map(entry => entry.name) : []))
   }
 
   function selectEntry(entry: LocalEntry, checked: boolean, range: boolean) {
@@ -47,5 +50,5 @@ export function useSelection(directory: Ref<string>, entries: ComputedRef<LocalE
     if (selectionAnchor.value && !names.has(selectionAnchor.value)) selectionAnchor.value = undefined
   }
 
-  return { selected, allSelected, selectAll, selectEntry, clickCheckbox, selectionFor, clearSelection, reconcile }
+  return { selected, allSelected, replaceSelection, selectAll, selectEntry, clickCheckbox, selectionFor, clearSelection, reconcile }
 }
